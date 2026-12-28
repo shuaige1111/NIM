@@ -19,40 +19,46 @@ class WSTableData final
         Good
     };
 
-    struct Cell {
+    struct Cell
+    {
         std::wstring text;
         Tone tone = Tone::Normal;
         std::optional<double> number = std::nullopt;
     };
 
-    struct Column {
+    struct Column
+    {
         std::wstring title;
         int width = 100;
         bool right = false;
     };
 
-    struct TableRow {
+    struct TableRow
+    {
         int recordId = 0;
         std::size_t index = 0;
         std::vector<Cell> cells;
         std::wstring identity{};
     };
 
-    struct Table {
+    struct Table
+    {
         std::vector<Column> columns;
         std::vector<TableRow> rows;
         int total = 0;
         int pages = 1;
     };
 
-    struct ViewFilter {
+    struct ViewFilter
+    {
         int sortColumn = -1;
         bool descending = false;
         int page = 1;
         int pageSize = 0;
     };
 
-    struct Geometry {
+    struct Geometry
+    {
         int x_ = 0, y_ = 0, maxX_ = 0, maxY_ = 0;
         int line_ = 36, head_ = 38, width_ = 0, height_ = 0, bar_ = 12;
         std::vector<int> edges_, columnWidths_;

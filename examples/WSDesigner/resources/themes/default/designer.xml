@@ -1,0 +1,83 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window size="1420,884" mininfo="1120,720" caption="0,0,0,42" sizebox="5,5,5,5" shadowattached="false">
+  <VBox bkcolor="paper">
+    <HBox height="44" bkcolor="night">
+      <Label text="NIM UI     /     WSDesigner" width="stretch" height="stretch" font="lead"
+             textpadding="18,0,0,0" normaltextcolor="white" align="left,vcenter" />
+      <Button name="minbtn" class="titleButton" text="−" normaltextcolor="white" />
+      <Button name="maxbtn" class="titleButton" text="□" normaltextcolor="white" />
+      <Button name="restorebtn" class="titleButton" text="❐" normaltextcolor="white" visible="false" />
+      <Button name="closebtn" class="titleButton" text="×" normaltextcolor="white" hotcolor="rose" />
+    </HBox>
+    <HBox height="60" padding="14,12,14,12" childmargin="8" bkcolor="white">
+      <WSFilePicker name="open" acceptfiles="true" width="92" button="打开文件" extensions="xml" title="打开 NIM 布局" />
+      <WSFilePicker name="save" width="88" button="另存为" extensions="xml" mode="save" title="保存 NIM 布局" />
+      <WSButton name="undo" text="撤销" width="62" />
+      <WSButton name="redo" text="重做" width="62" />
+      <WSButton name="remove" text="删除" width="64" />
+      <WSSegmented name="view" items="设计|预览|XML" width="188" />
+      <HBox />
+      <WSSegmented name="theme" items="浅色|深色|Office|IDE|极简" width="246" />
+      <WSButton name="copy" text="复制 XML" width="94" />
+      <WSButton name="paste" text="导入 XML" width="102" appearance="primary" />
+    </HBox>
+    <HBox padding="12,12,12,10" childmargin="12">
+      <VBox bkcolor="white" width="228" padding="10,10,10,10" childmargin="8">
+        <Label class="section" text="控件库" />
+        <WSSearchBox name="query" placeholder="按中文名称或类名筛选" height="34" />
+        <WSRenderView name="palette" />
+        <Label class="section" text="对象树" />
+        <WSGridEx name="tree" height="148" density="compact" showheader="false" items="名称" widths="204" />
+      </VBox>
+      <WSMdiArea name="editor" layout="tabs" showtabs="false" items="画布|XML">
+        <VBox childmargin="6">
+          <HBox height="36" childmargin="4" padding="2,1,2,1" bkcolor="white">
+            <WSButton name="layoutPage" text="整页" width="56" />
+            <WSButton name="layoutRow" text="横向" icon="columns" width="72" />
+            <WSButton name="layoutColumn" text="纵向" icon="sidebar" width="72" />
+            <WSButton name="layoutGrid" text="网格" icon="grid" width="72" />
+            <WSButton name="layoutFree" text="解除布局" width="82" />
+            <WSButton name="layoutPrevious" text="前移" width="58" />
+            <WSButton name="layoutNext" text="后移" width="58" />
+            <HBox />
+          </HBox>
+          <WSMdiArea name="tools" height="38" layout="tabs" showtabs="false" items="普通|表格">
+            <WSRenderView name="hint" />
+            <HBox childmargin="5" padding="2,2,2,2" bkcolor="white">
+              <WSButton name="addColumn" text="＋ 列" width="62" appearance="primary" />
+              <WSButton name="removeColumn" text="删列" width="58" />
+              <WSButton name="addRow" text="＋ 行" width="62" />
+              <WSButton name="removeRow" text="删行" width="58" />
+              <WSButton name="renameColumn" text="改列名" width="70" />
+              <WSRenderView name="cellInfo" />
+            </HBox>
+          </WSMdiArea>
+          <WSRenderView name="design" acceptfiles="true" />
+        </VBox>
+        <VBox childmargin="6">
+          <HBox height="38" childmargin="8" bkcolor="white">
+            <Label class="note" text="编辑或粘贴 XML，再点应用" width="stretch" valign="center" />
+            <WSButton name="discard" text="放弃修改" width="90" />
+            <WSButton name="import" text="应用 XML" icon="check" width="108" appearance="primary" />
+          </HBox>
+          <WSCodeEditor name="xmlInput" theme="ide" maxlength="4194304" />
+        </VBox>
+      </WSMdiArea>
+      <VBox bkcolor="white" width="318" padding="12,10,12,12" childmargin="8">
+        <WSRenderView name="propertyTitle" height="32" />
+        <Label class="note" text="单击值编辑，回车确认，Esc 取消" />
+        <WSPropertyGrid name="properties" items="属性|值" widths="112|178" editable="true"
+                        editonclick="true" selectonedit="true" allowempty="true" allowpaste="false"
+                        sortable="false" filterable="false" />
+        <WSDivider text="属性明细" height="22" />
+        <WSClearEdit name="attribute" placeholder="属性名" height="32" />
+        <WSMdiArea name="detail" layout="tabs" showtabs="false" items="文字|数值" height="34">
+          <WSClearEdit name="content" placeholder="属性值，列表用 | 分隔" maxlength="65536" />
+          <WSSpinBox name="number" buttonlayout="right" />
+        </WSMdiArea>
+        <WSButton name="apply" text="应用属性" height="34" icon="check" appearance="primary" />
+      </VBox>
+    </HBox>
+    <WSRenderView name="status" height="34" />
+  </VBox>
+</Window>

@@ -9,11 +9,14 @@ bool WSEditor::Date(const std::wstring& value)
 
 void WSEditor::ResetPicker()
 {
-    if (tag != L"WSDateRangePicker")
+    if (tag != L"WSDateRangePicker" && tag != L"WSCalendar")
+    {
         return;
+    }
 
     rangeStart_.clear();
-    if (auto start = NimDateTime::Parse(text.substr(0, 10))) {
+    if (auto start = NimDateTime::Parse(text.substr(0, 10)))
+    {
         year_ = start->year;
         month_ = start->month;
         return;
@@ -32,8 +35,10 @@ void WSEditor::ResetPicker()
 
 bool WSEditor::ShowPicker() const
 {
-    if (tag == L"WSDateRangePicker")
+    if ((tag == L"WSDateRangePicker" || tag == L"WSCalendar"))
+    {
         return bounds_.h >= 9 * theme.row && bounds_.w >= 196;
+    }
     return tag == L"WSTimePicker" && bounds_.h >= 3 * theme.row && bounds_.w >= 180;
 }
 
@@ -57,7 +62,8 @@ void WSEditor::DrawCalendar(NimCanvas& painter) const
 
     top += height;
     const int width = area.w / 7;
-    for (int i = 0; i < 7; ++i) {
+    for (int i = 0; i < 7; ++i)
+    {
         const std::wstring weekday(1, L"一二三四五六日"[i]);
         Label(painter, {area.x + i * width, top, width, height}, weekday, theme.muted, 1);
     }
@@ -65,18 +71,24 @@ void WSEditor::DrawCalendar(NimCanvas& painter) const
     top += height;
     const auto dates = Split(text, L'~');
     const int first = FirstWeekday();
-    for (int day = 1; day <= 31; ++day) {
+    for (int day = 1; day <= 31; ++day)
+    {
         const NimDateTime date{year_, month_, day};
         if (!date.Valid())
+        {
             break;
+        }
         const int cell = first + day - 1;
         NimRect rect{area.x + cell % 7 * width, top + cell / 7 * height, width, height};
         const auto value = date.Format(false);
-        bool endpoint = value == rangeStart_;
-        if (rangeStart_.empty() && dates.size() == 2) {
+        bool endpoint = value == rangeStart_ || (tag == L"WSCalendar" && text == value);
+        if (rangeStart_.empty() && dates.size() == 2)
+        {
             endpoint = value == dates.front() || value == dates.back();
             if (dates.front() < value && value < dates.back())
+            {
                 painter.Fill(rect, theme.tint);
+            }
         }
         Button(painter, rect, std::to_wstring(day), endpoint);
     }
@@ -86,13 +98,19 @@ void WSEditor::DrawCalendar(NimCanvas& painter) const
 void WSEditor::PickDate(const WSInput& event)
 {
     const int row = (event.y - bounds_.y) / theme.row;
-    if (row == 1 || event.type == WSType::Wheel) {
+    if (row == 1 || event.type == WSType::Wheel)
+    {
         int direction = event.delta;
-        if (event.Click()) {
+        if (event.Click())
+        {
             if (event.x < bounds_.x + theme.row)
+            {
                 direction = -1;
+            }
             else if (event.x >= bounds_.Right() - theme.row)
+            {
                 direction = 1;
+            }
         }
         const int month = std::clamp(year_ * 12 + month_ - 1 + direction, 1601 * 12, 9999 * 12 + 11);
         year_ = month / 12;
@@ -102,14 +120,26 @@ void WSEditor::PickDate(const WSInput& event)
 
     const int column = (event.x - bounds_.x) / (bounds_.w / 7);
     if (row < 3 || row >= 9 || column >= 7)
+    {
         return;
+    }
 
     const int day = (row - 3) * 7 + column - FirstWeekday() + 1;
     const NimDateTime date{year_, month_, day};
     if (!date.Valid())
+    {
         return;
+    }
     const auto value = date.Format(false);
-    if (rangeStart_.empty()) {
+    if (tag == L"WSCalendar")
+    {
+        text = value;
+        cursor_ = text.size();
+        Commit();
+        return;
+    }
+    if (rangeStart_.empty())
+    {
         rangeStart_ = value;
         Emit(L"preview", 0, value);
         return;
@@ -127,7 +157,8 @@ void WSEditor::DrawClock(NimCanvas& painter) const
     const int width = bounds_.w / 3;
     const int top = bounds_.y + theme.row;
     const int height = 2 * theme.row;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 3; ++i)
+    {
         const int left = bounds_.x + i * width;
         const auto digits = value.size() > size_t(i * 3) ? value.substr(i * 3, 2) : L"00";
         Button(painter, {left, top, 20, height}, L"−");
@@ -141,19 +172,28 @@ void WSEditor::PickTime(const WSInput& event)
     const int width = bounds_.w / 3;
     const int column = (event.x - bounds_.x) / width;
     if (column >= 3)
+    {
         return;
+    }
     int delta = -event.delta;
-    if (event.Click()) {
+    if (event.Click())
+    {
         const int x = (event.x - bounds_.x) % width;
         if (x >= 20 && x < width - 20)
+        {
             return;
+        }
         delta = x < 20 ? -1 : 1;
     }
 
     if (text.empty() || !Valid())
+    {
         text = L"00:00:00";
+    }
     if (text.size() == 5)
+    {
         text += L":00";
+    }
     const int limit = column == 0 ? 24 : 60;
     const size_t start = column * 3;
     const int next = (std::stoi(text.substr(start, 2)) + delta % limit + limit) % limit;

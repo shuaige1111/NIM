@@ -4,12 +4,17 @@
 class WS_UI_API WSEditor : public WSWidget
 {
   public:
-    bool AcceptsText() const override { return true; }
+    bool AcceptsText() const override
+    {
+        return true;
+    }
     bool Valid() const;
     std::set<int> checked;
 
   protected:
-    explicit WSEditor(const std::wstring& type) : WSWidget(type) {}
+    explicit WSEditor(const std::wstring& type) : WSWidget(type)
+    {
+    }
     void Load() override;
     void Draw(NimCanvas& p) override;
     bool Handle(const WSInput& e) override;
@@ -41,47 +46,63 @@ class WS_UI_API WSEditor : public WSWidget
 class WS_UI_API WSSearchBox final : public WSEditor
 {
   public:
-    WSSearchBox() : WSEditor(L"WSSearchBox") {}
+    WSSearchBox() : WSEditor(L"WSSearchBox")
+    {
+    }
 };
 
 class WS_UI_API WSClearEdit final : public WSEditor
 {
   public:
-    WSClearEdit() : WSEditor(L"WSClearEdit") {}
+    WSClearEdit() : WSEditor(L"WSClearEdit")
+    {
+    }
 };
 
 class WS_UI_API WSMultiSelect final : public WSEditor
 {
   public:
-    WSMultiSelect() : WSEditor(L"WSMultiSelect") {}
+    WSMultiSelect() : WSEditor(L"WSMultiSelect")
+    {
+    }
 };
 
 class WS_UI_API WSTagEdit final : public WSEditor
 {
   public:
-    WSTagEdit() : WSEditor(L"WSTagEdit") {}
+    WSTagEdit() : WSEditor(L"WSTagEdit")
+    {
+    }
 };
 
 class WS_UI_API WSExpressionEdit final : public WSEditor
 {
   public:
-    WSExpressionEdit() : WSEditor(L"WSExpressionEdit") {}
+    WSExpressionEdit() : WSEditor(L"WSExpressionEdit")
+    {
+    }
 };
 
 class WS_UI_API WSCommandPalette final : public WSEditor
 {
   public:
-    WSCommandPalette() : WSEditor(L"WSCommandPalette") {}
+    WSCommandPalette() : WSEditor(L"WSCommandPalette")
+    {
+    }
 };
 
 class WS_UI_API WSDateRangePicker final : public WSEditor
 {
   public:
-    WSDateRangePicker() : WSEditor(L"WSDateRangePicker") {}
+    WSDateRangePicker() : WSEditor(L"WSDateRangePicker")
+    {
+    }
 };
 
 class WS_UI_API WSTimePicker final : public WSEditor
 {
   public:
-    WSTimePicker() : WSEditor(L"WSTimePicker") {}
+    WSTimePicker() : WSEditor(L"WSTimePicker")
+    {
+    }
 };

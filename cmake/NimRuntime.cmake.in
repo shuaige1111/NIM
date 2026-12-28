@@ -1,0 +1,25 @@
+﻿# 应用只需指定自身目标，部署所需模块由 SDK 维护。
+function(nim_copy_runtime target)
+    if(NOT TARGET "${target}")
+        message(FATAL_ERROR "nim_copy_runtime requires an existing target")
+    endif()
+    set(files "$<TARGET_FILE:Nim::Core>" "$<TARGET_FILE:Nim::Base>" "$<TARGET_FILE:Nim::UI>")
+    if(TARGET Nim::Skia)
+        list(APPEND files "$<TARGET_FILE:Nim::Skia>")
+        if(WIN32)
+            list(APPEND files "$<TARGET_FILE_DIR:Nim::Skia>/icudtl.dat")
+        endif()
+    endif()
+    if(@nim_xim@)
+        list(APPEND files "$<TARGET_FILE_DIR:Nim::UI>/libxcb-imdkit.so.0")
+    endif()
+    if(UNIX)
+        set_property(TARGET "${target}" APPEND PROPERTY BUILD_RPATH "$ORIGIN")
+        set_property(TARGET "${target}" APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
+    endif()
+    add_custom_target("${target}_nim_runtime"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${target}>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${files} "$<TARGET_FILE_DIR:${target}>"
+        VERBATIM)
+    add_dependencies("${target}" "${target}_nim_runtime")
+endfunction()

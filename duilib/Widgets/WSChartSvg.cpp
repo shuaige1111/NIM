@@ -1,4 +1,7 @@
 ﻿#include "WSChart.h"
+#ifdef NIM_WITH_SKIA
+#include "duilib/Platform/Skia/Canvas.h"
+#endif
 #include <codecvt>
 #include <iomanip>
 #include <locale>
@@ -15,7 +18,10 @@ class WSSvgCanvas final : public NimCanvas
              << "\">\n";
     }
 
-    std::string Finish() const { return out_.str() + "</svg>\n"; }
+    std::string Finish() const
+    {
+        return out_.str() + "</svg>\n";
+    }
 
     void Save(NimRect r) override
     {
@@ -25,12 +31,17 @@ class WSSvgCanvas final : public NimCanvas
         out_ << "/></clipPath></defs><g clip-path=\"url(#c" << id_ << ")\">\n";
     }
 
-    void Restore() override { out_ << "</g>\n"; }
+    void Restore() override
+    {
+        out_ << "</g>\n";
+    }
 
     void Fill(NimRect r, uint32_t color) override
     {
         if (r.w <= 0 || r.h <= 0)
+        {
             return;
+        }
         out_ << "<rect ";
         Rect(r);
         Paint(color);
@@ -48,10 +59,15 @@ class WSSvgCanvas final : public NimCanvas
     void Arc(int x, int y, int radius, double start, double sweep, uint32_t color) override
     {
         if (radius <= 0 || sweep <= 0)
+        {
             return;
-        if (sweep >= 6.2831853) {
+        }
+        if (sweep >= 6.2831853)
+        {
             out_ << "<circle cx=\"" << x << "\" cy=\"" << y << "\" r=\"" << radius << "\" ";
-        } else {
+        }
+        else
+        {
             out_ << "<path d=\"M " << x << ' ' << y << " L " << x + radius * std::cos(start) << ' '
                  << y + radius * std::sin(start) << " A " << radius << ' ' << radius << " 0 "
                  << int(sweep > 3.14159265) << " 1 " << x + radius * std::cos(start + sweep) << ' '
@@ -65,7 +81,9 @@ class WSSvgCanvas final : public NimCanvas
     {
         int width = 0;
         for (auto ch : text)
+        {
             width += ch < 128 ? size * 3 / 5 : size;
+        }
         return width;
     }
 
@@ -88,7 +106,9 @@ class WSSvgCanvas final : public NimCanvas
         return 0;
     }
 
-    void Pixels(NimRect, const uint32_t*, int, int) override {}
+    void Pixels(NimRect, const uint32_t*, int, int) override
+    {
+    }
 
   private:
     std::ostringstream out_;
@@ -114,8 +134,10 @@ class WSSvgCanvas final : public NimCanvas
         std::wstring_convert<std::codecvt_utf8<wchar_t>> utf8;
 #endif
         std::string result;
-        for (auto ch : utf8.to_bytes(text)) {
-            switch (ch) {
+        for (auto ch : utf8.to_bytes(text))
+        {
+            switch (ch)
+            {
             case '<':
                 result += "&lt;";
                 break;
@@ -127,7 +149,9 @@ class WSSvgCanvas final : public NimCanvas
                 break;
             default:
                 if (static_cast<unsigned char>(ch) >= 32)
+                {
                     result += ch;
+                }
             }
         }
         return result;
@@ -137,16 +161,71 @@ class WSSvgCanvas final : public NimCanvas
 std::string WSChart::ExportSvg(int width, int height)
 {
     if (width < 80 || height < 80 || width > 32768 || height > 32768)
+    {
         return {};
+    }
 
-    // 导出使用单独的画布和图表，避免更改屏幕上正在拖动的图表。
+    WSSvgCanvas canvas(width, height);
+    PaintExport(canvas, width, height);
+    return canvas.Finish();
+}
+
+// 各种输出格式使用同一组坐标、图例和当前可见区，不影响正在交互的控件。
+void WSChart::PaintExport(NimCanvas& canvas, int width, int height) const
+{
     WSChart chart;
     chart.props_ = props_;
     chart.theme = theme;
     chart.Data(series_);
     chart.SetView(view_);
     chart.Arrange({0, 0, width, height}, 0);
-    WSSvgCanvas canvas(width, height);
     chart.Paint(canvas, false, false, true);
-    return canvas.Finish();
+}
+
+std::vector<uint8_t> WSChart::ExportPng(int width, int height) const
+{
+    return ExportDocument(width, height, false);
+}
+
+std::vector<uint8_t> WSChart::ExportPdf(int width, int height) const
+{
+    return ExportDocument(width, height, true);
+}
+
+std::vector<uint8_t> WSChart::ExportDocument(int width, int height, bool pdf) const
+{
+#ifdef NIM_WITH_SKIA
+    if (width < 80 || height < 80 || width > 32768 || height > 32768 ||
+        (!pdf && size_t(width) * height > 33554432))
+    {
+        return {};
+    }
+    std::vector<uint32_t> pixels;
+    WSSkiaCanvas canvas;
+    auto& surface = canvas.Surface();
+    if (pdf)
+    {
+        if (!surface.BeginPdf(width, height))
+        {
+            return {};
+        }
+    }
+    else
+    {
+        pixels.resize(size_t(width) * height);
+        if (!surface.Attach(pixels.data(), width, height, size_t(width) * 4, false))
+        {
+            return {};
+        }
+    }
+    surface.Begin(1, 0, 0, nullptr, 0);
+    PaintExport(canvas, width, height);
+    size_t length = 0;
+    const auto* bytes = surface.FinishExport(length);
+    if (bytes && length)
+    {
+        return std::vector<uint8_t>(bytes, bytes + length);
+    }
+#endif
+    return {};
 }

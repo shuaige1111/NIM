@@ -1,0 +1,28 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window size="1120,720">
+  <WSCanvasEditor name="workspace" layout="vertical" gap="12" inset="16" tracks="42|*|34">
+    <WSCanvasEditor name="toolbar" layout="horizontal" gap="10" tracks="*|180|128">
+      <WSBreadcrumb name="location" items="工作台|数据概览" index="1" />
+      <WSSearchBox name="filter" placeholder="查找记录" />
+      <WSButton name="create" icon="plus" text="新建记录" appearance="primary" />
+    </WSCanvasEditor>
+    <WSCanvasEditor name="body" layout="horizontal" gap="14" tracks="176|*">
+      <WSSideNav name="pages" items="概览|记录|图表|设置" theme="ide" density="comfortable" />
+      <WSCanvasEditor name="content" layout="vertical" tracks="98|2*|*" gap="12">
+        <WSCanvasEditor name="metrics" layout="grid" columns="3" gap="12">
+          <WSStatistic name="total" text="总记录" value="328" unit=" 条" />
+          <WSStatistic name="today" text="今日新增" value="26" unit=" 条" accent="#168374" />
+          <WSProgressRing name="completed" value="76" accent="#178D89" />
+        </WSCanvasEditor>
+        <WSChart name="trend" names="已完成|新增" types="area|curve" colors="#435FD3|#18A083"
+                 data="7,9,14,10,12,17,13,19,21,20,24,26;4,7,5,3,8,6,9,6,12,9,11,12" />
+        <WSGridEx name="table" items="项目|状态|数量" rows="记录整理|已完成|128;图表审核|进行中|32;发布准备|待确认|12" editable="true" frame="true" />
+      </WSCanvasEditor>
+    </WSCanvasEditor>
+    <WSCanvasEditor name="footer" layout="horizontal" gap="10" tracks="*|110|112">
+      <WSSwitch name="follow" text="同步刷新" checked="true" />
+      <WSSpinBox name="limit" min="1" max="200" value="20" unit=" 条" buttonlayout="right" />
+      <WSButton name="confirm" text="应用" appearance="primary" />
+    </WSCanvasEditor>
+  </WSCanvasEditor>
+</Window>

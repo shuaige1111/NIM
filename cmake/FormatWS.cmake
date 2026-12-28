@@ -1,6 +1,6 @@
 ﻿cmake_minimum_required(VERSION 3.20)
 
-# 只处理 WS 新代码。老的 Win32 模块沿用原文件的缩进风格。
+# 覆盖库内维护的 WS 控件、绘制适配和示例，避免批量改写第三方源码。
 get_filename_component(nim "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 file(GLOB sources
     "${nim}/core/WS*.h"
@@ -9,26 +9,31 @@ file(GLOB sources
     "${nim}/duilib/Control/WS*.cpp"
     "${nim}/duilib/Widgets/WS*.h"
     "${nim}/duilib/Widgets/WS*.cpp"
-    "${nim}/duilib/Platform/*/WS*.h"
-    "${nim}/duilib/Platform/*/WS*.cpp"
-    "${nim}/duilib/Platform/RenderTarget.h"
-    "${nim}/duilib/Platform/WSFileDialog.h"
-    "${nim}/duilib/Platform/Skia/*.h"
-    "${nim}/duilib/Platform/Skia/*.cpp"
-    "${nim}/duilib/Platform/X11/SkiaWindow.*"
-    "${nim}/duilib/Platform/X11/WindowSurface.h"
-    "${nim}/duilib/Portable/Renderer.h"
-    "${nim}/duilib/Portable/Renderer.cpp"
+    "${nim}/duilib/Platform/*.h"
+    "${nim}/duilib/Platform/*/*.h"
+    "${nim}/duilib/Platform/*/*.cpp"
+    "${nim}/duilib/Portable/*.h"
+    "${nim}/duilib/Portable/*.cpp"
+    "${nim}/examples/WSDesigner/WS*.h"
+    "${nim}/examples/WSDesigner/WS*.cpp"
     "${nim}/examples/WSGallery/WS*.h"
     "${nim}/examples/WSGallery/WS*.cpp")
-file(GLOB_RECURSE layouts "${nim}/examples/WSGallery/resources/*.xml")
+file(GLOB_RECURSE layouts "${nim}/examples/WSGallery/resources/*.xml" "${nim}/examples/WSDesigner/resources/*.xml")
 
-find_program(WS_FORMATTER NAMES clang-format
-    HINTS "$ENV{VSINSTALLDIR}/VC/Tools/Llvm/x64/bin"
+find_program(WS_FORMATTER NAMES clang-format-18 clang-format-17 clang-format-16 clang-format-15 clang-format
+    HINTS "${nim}/build/author-tools" "$ENV{VSINSTALLDIR}/VC/Tools/Llvm/x64/bin"
           "C:/Program Files (x86)/Microsoft Visual Studio/2019/Community/VC/Tools/Llvm/x64/bin"
     REQUIRED)
-execute_process(COMMAND "${WS_FORMATTER}" -style=file -i ${sources}
-    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${WS_FORMATTER}" --version OUTPUT_VARIABLE formatter_version)
+string(REGEX MATCH "version ([0-9]+)" version_match "${formatter_version}")
+if(NOT version_match OR CMAKE_MATCH_1 LESS 15)
+    message(FATAL_ERROR "Use clang-format 15 or newer for InsertBraces")
+endif()
+# 先补全语句体，再按 Allman 风格整理新增的花括号。
+foreach(pass RANGE 1 2)
+    execute_process(COMMAND "${WS_FORMATTER}" -style=file -i ${sources}
+        COMMAND_ERROR_IS_FATAL ANY)
+endforeach()
 
 # 不同版本的 clang-format 对空行和 BOM 的处理略有差别，最后统一写回。
 string(ASCII 239 187 191 bom)

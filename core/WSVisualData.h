@@ -17,7 +17,8 @@ class WSVisualData final
     };
     using Series = std::vector<std::pair<std::wstring, double>>;
 
-    struct Chart {
+    struct Chart
+    {
         Series points;
         double total = 0;
         double peak = 0;

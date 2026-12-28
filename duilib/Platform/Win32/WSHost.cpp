@@ -1,5 +1,7 @@
 ﻿#include "StdAfx.h"
 #include "WSHost.h"
+#include "duilib/Widgets/WSOverlay.h"
+#include <windowsx.h>
 #ifdef NIM_WITH_SKIA
 #include "duilib/Platform/Skia/Win32Context.h"
 #endif
@@ -26,7 +28,8 @@ class WSCanvas final : public NimCanvas
     }
     void Restore() override
     {
-        if (!states_.empty()) {
+        if (!states_.empty())
+        {
             g_.Restore(states_.back());
             states_.pop_back();
         }
@@ -34,7 +37,9 @@ class WSCanvas final : public NimCanvas
     void Fill(NimRect r, uint32_t color) override
     {
         if (r.w <= 0 || r.h <= 0)
+        {
             return;
+        }
         Gdiplus::SolidBrush brush(color);
         g_.FillRectangle(&brush, r.x, r.y, r.w, r.h);
     }
@@ -60,7 +65,9 @@ class WSCanvas final : public NimCanvas
     void Text(NimRect r, const std::wstring& s, uint32_t c, int size, int align, bool bold) override
     {
         if (r.w <= 0 || r.h <= 0 || s.empty())
+        {
             return;
+        }
         Gdiplus::Font font(L"Microsoft YaHei UI", float(size), bold ? 1 : 0, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush brush(c);
         Gdiplus::StringFormat f(Gdiplus::StringFormat::GenericTypographic());
@@ -85,7 +92,9 @@ class WSCanvas final : public NimCanvas
     void Pixels(NimRect r, const uint32_t* bgra, int w, int h) override
     {
         if (!bgra || w <= 0 || h <= 0 || r.w <= 0 || r.h <= 0)
+        {
             return;
+        }
         Gdiplus::Bitmap image(w, h, w * 4, PixelFormat32bppPARGB,
                               reinterpret_cast<BYTE*>(const_cast<uint32_t*>(bgra)));
         g_.DrawImage(&image, r.x, r.y, r.w, r.h);
@@ -96,23 +105,108 @@ class WSCanvas final : public NimCanvas
     std::vector<Gdiplus::GraphicsState> states_;
 };
 
+// 同一界面线程的动画共用一个定时器，最后一个控件停止后取消唤醒。
+class WSAnimationTimer final
+{
+  public:
+    static WSAnimationTimer& Current()
+    {
+        static thread_local WSAnimationTimer timer;
+        return timer;
+    }
+
+    void Watch(WSHost* host)
+    {
+        if (active_.emplace(host, host->Widget()).second && active_.size() == 1)
+        {
+            ui::TimerManager::GetInstance()->AddCancelableTimer(
+                timer_.GetWeakFlag(),
+                [this]
+                {
+                    Tick();
+                },
+                32, ui::TimerManager::REPEAT_FOREVER);
+        }
+    }
+
+    void Remove(WSHost* host)
+    {
+        if (active_.erase(host) && active_.empty())
+        {
+            timer_.Cancel();
+        }
+    }
+
+  private:
+    nbase::WeakCallbackFlag timer_;
+    std::map<WSHost*, std::weak_ptr<WSWidget>> active_;
+
+    void Tick()
+    {
+        // Tick 里可能关闭窗口，下一项必须确认仍在活动表中。
+        const auto snapshot = active_;
+        const auto now = WSWidget::WSClock::now();
+        for (const auto& pair : snapshot)
+        {
+            auto entry = active_.find(pair.first);
+            auto widget = pair.second.lock();
+            if (entry == active_.end() || !widget || entry->second.lock() != widget)
+            {
+                continue;
+            }
+            if (!pair.first->IsVisible() || !widget->Animated())
+            {
+                Remove(pair.first);
+                continue;
+            }
+            if (widget->Tick(now))
+            {
+                widget->InvalidatePaint(widget->Bounds());
+            }
+        }
+    }
+};
+
 WSHost::WSHost(std::shared_ptr<WSWidget> widget) : widget_(std::move(widget))
 {
-    widget_->invalidate = [this] {
+    widget_->invalidate = [this]
+    {
         // 独立页签条没有子控件，关闭和重新打开页签时也要重新计算命中区域。
         arrange_ = GetCount() != 0 || widget_->tag == L"WSTabBar";
         if (GetWindow())
+        {
             Invalidate();
+        }
     };
-    widget_->copy = [this](const auto& s) {
+    widget_->repaint = [this](NimRect r)
+    {
+        if (GetWindow() && IsVisible())
+        {
+            const double scale = widget_->scale;
+            GetWindow()->Invalidate({int(std::floor(r.x * scale)), int(std::floor(r.y * scale)),
+                                     int(std::ceil(r.Right() * scale)), int(std::ceil(r.Bottom() * scale))});
+        }
+    };
+    widget_->arrange = [this]
+    {
+        arrange_ = true;
+        if (GetWindow() && GetWindow()->GetRoot() && widget_->window)
+        {
+            GetWindow()->GetRoot()->Arrange();
+        }
+    };
+    widget_->copy = [this](const auto& s)
+    {
         CopyText(s);
     };
 }
 
 WSHost::~WSHost()
 {
-    timer_.Cancel();
+    WSAnimationTimer::Current().Remove(this);
     widget_->invalidate = {};
+    widget_->repaint = {};
+    widget_->arrange = {};
     widget_->copy = {};
     widget_->window = 0;
 }
@@ -123,18 +217,30 @@ void WSHost::SetAttribute(const std::wstring& name, const std::wstring& value)
         L"name",     L"class",     L"width",  L"height",  L"minwidth", L"minheight",
         L"maxwidth", L"maxheight", L"margin", L"visible", L"enabled",  L"tooltip",
         L"halign",   L"valign",    L"float",  L"padding", L"bkcolor"};
-    if (standard.count(name))
-        ui::Box::SetAttribute(name, value);
-    else if (initialized_)
-        widget_->Set(name, value);
-    else
+    if (!initialized_ && (name == L"name" || name == L"margin" || name == L"padding"))
+    {
         attributes_[name] = value;
+    }
+    if (standard.count(name))
+    {
+        ui::Box::SetAttribute(name, value);
+    }
+    else if (initialized_)
+    {
+        widget_->Set(name, value);
+    }
+    else
+    {
+        attributes_[name] = value;
+    }
 }
 
 void WSHost::FinishAttributes()
 {
     if (initialized_)
+    {
         return;
+    }
     initialized_ = true;
     widget_->Configure(std::move(attributes_));
 }
@@ -148,12 +254,15 @@ void WSHost::SetPos(ui::UiRect r)
 void WSHost::SetInternVisible(bool visible)
 {
     ui::Control::SetInternVisible(visible);
-    if (IsVisible()) {
+    if (IsVisible())
+    {
         arrange_ = true;
         return;
     }
     for (int i = 0; i < GetCount(); ++i)
+    {
         GetItemAt(i)->SetInternVisible(false);
+    }
 }
 
 void WSHost::ArrangeSlots()
@@ -164,92 +273,106 @@ void WSHost::ArrangeSlots()
     double scale = std::max(1u, ui::DpiManager::GetInstance()->GetScale()) / 100.;
     widget_->scale = scale;
     widget_->window = GetWindow() ? reinterpret_cast<uintptr_t>(GetWindow()->GetHWND()) : 0;
-    if (widget_->window && widget_->tag == L"WSFileDrop")
+    if (widget_->window && widget_->AcceptsFiles())
+    {
         DragAcceptFiles(GetWindow()->GetHWND(), TRUE);
-    auto logical = [scale](int v) {
+    }
+    auto logical = [scale](int v)
+    {
         return int(std::round(v / scale));
     };
-    auto pixel = [scale](int v) {
+    auto pixel = [scale](int v)
+    {
         return int(std::round(v * scale));
     };
     widget_->Arrange({logical(r.left), logical(r.top), logical(r.right) - logical(r.left),
                       logical(r.bottom) - logical(r.top)},
                      GetCount());
-    for (int i = 0; i < GetCount(); ++i) {
+    for (int i = 0; i < GetCount(); ++i)
+    {
         auto a = widget_->Slot(i);
         ui::UiRect target{0, 0, 0, 0};
         if (a.w > 0 && a.h > 0)
+        {
             target = {pixel(a.x), pixel(a.y), pixel(a.Right()), pixel(a.Bottom())};
+        }
         auto* child = GetItemAt(i);
         const bool show = IsVisible() && a.w > 0 && a.h > 0;
         // 已显示的容器不再逐层打开其余页签。重新显示时即使尺寸相同也要恢复子布局。
         const bool wasVisible = child->IsVisible();
         if (wasVisible != show)
+        {
             child->SetInternVisible(show);
+        }
         auto before = child->GetPos();
         if (show && (!wasVisible || !::EqualRect(&target, &before)))
+        {
             child->SetPos(target);
+        }
     }
 }
 
 void WSHost::Paint(ui::IRenderContext* dc, const ui::UiRect&)
 {
     if (arrange_)
+    {
         ArrangeSlots();
+    }
+    NimCanvas* canvas = nullptr;
 #ifdef NIM_WITH_SKIA
-    auto* context = dynamic_cast<WSWinSkiaContext*>(dc);
-    auto* canvas = context ? context->Begin(float(widget_->scale)) : nullptr;
-    if (canvas)
-        widget_->Paint(*canvas, hover_, IsFocused(), IsEnabled());
-    else
+    if (auto* context = dynamic_cast<WSWinSkiaContext*>(dc))
+    {
+        canvas = context->Begin(float(widget_->scale));
+    }
 #endif
+    if (canvas)
+    {
+        widget_->Paint(*canvas, hover_, IsFocused(), IsEnabled());
+    }
+    else
     {
         WSCanvas p(dc->GetDC(), float(widget_->scale));
         widget_->Paint(p, hover_, IsFocused(), IsEnabled());
     }
-    if (widget_->Animated() && !ticking_) {
-        ticking_ = true;
-        ui::TimerManager::GetInstance()->AddCancelableTimer(
-            timer_.GetWeakFlag(), nbase::Bind(&WSHost::Tick, this), 32, ui::TimerManager::REPEAT_FOREVER);
+    if (widget_->Animated())
+    {
+        WSAnimationTimer::Current().Watch(this);
     }
-}
-
-void WSHost::Tick()
-{
-    auto w = widget_;
-    if (!w->Animated() || !IsVisible()) {
-        timer_.Cancel();
-        ticking_ = false;
-        return;
-    }
-    if (w->Tick(WSWidget::WSClock::now()))
-        w->Refresh();
 }
 
 void WSHost::CopyText(const std::wstring& value)
 {
     if (!OpenClipboard(GetWindow()->GetHWND()))
+    {
         return;
+    }
     const size_t bytes = (value.size() + 1) * sizeof(wchar_t);
     auto memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
-    if (auto* dest = GlobalLock(memory)) {
+    if (auto* dest = GlobalLock(memory))
+    {
         memcpy(dest, value.c_str(), bytes);
         GlobalUnlock(memory);
         EmptyClipboard();
         if (SetClipboardData(CF_UNICODETEXT, memory))
+        {
             memory = nullptr;
+        }
     }
     if (memory)
+    {
         GlobalFree(memory);
+    }
     CloseClipboard();
 }
 
-std::wstring WSHost::PasteText()
+std::wstring WSHost::PasteText(HWND window)
 {
     std::wstring s;
-    if (OpenClipboard(GetWindow()->GetHWND())) {
+    if (OpenClipboard(window))
+    {
         auto data = GetClipboardData(CF_UNICODETEXT);
-        if (auto* ptr = GlobalLock(data)) {
+        if (auto* ptr = GlobalLock(data))
+        {
             s = static_cast<const wchar_t*>(ptr);
             GlobalUnlock(data);
         }
@@ -261,7 +384,9 @@ std::wstring WSHost::PasteText()
 void WSHost::HandleMessage(ui::EventArgs& e)
 {
     if (!IsVisible() || !IsEnabled())
+    {
         return;
+    }
     using T = WSInput::Type;
     using K = WSInput::Key;
     auto w = widget_;
@@ -274,7 +399,8 @@ void WSHost::HandleMessage(ui::EventArgs& e)
     input.y = int(std::floor((pt.y + .5) / w->scale));
     input.ctrl = ::GetKeyState(VK_CONTROL) < 0;
     input.shift = ::GetKeyState(VK_SHIFT) < 0;
-    switch (e.Type) {
+    switch (e.Type)
+    {
     case ui::kEventMouseButtonDown:
         input.type = T::Press;
         break;
@@ -302,11 +428,14 @@ void WSHost::HandleMessage(ui::EventArgs& e)
         break;
     case ui::kEventChar:
         if (e.chKey < 32 || input.ctrl)
+        {
             return;
+        }
         input.text.assign(1, wchar_t(e.chKey));
         break;
     case ui::kEventKeyDown:
-        switch (e.chKey) {
+        switch (e.chKey)
+        {
         case VK_LEFT:
             input.key = K::Left;
             break;
@@ -340,18 +469,30 @@ void WSHost::HandleMessage(ui::EventArgs& e)
         case VK_SPACE:
             input.key = K::Space;
             break;
+        case 'Z':
+        case 'Y':
+            if (input.ctrl)
+            {
+                input.key = e.chKey == 'Y' || input.shift ? K::Redo : K::Undo;
+            }
+            break;
         case 'C':
             if (input.ctrl)
+            {
                 input.key = K::Copy;
+            }
             break;
         case 'A':
             if (input.ctrl)
+            {
                 input.key = K::SelectAll;
+            }
             break;
         case 'V':
-            if (input.ctrl) {
+            if (input.ctrl)
+            {
                 input.key = K::Paste;
-                input.text = PasteText();
+                input.text = PasteText(GetWindow()->GetHWND());
             }
             break;
         default:
@@ -362,9 +503,171 @@ void WSHost::HandleMessage(ui::EventArgs& e)
         return ui::Box::HandleMessage(e);
     }
     if (input.type == T::Move)
+    {
         hover_ = true;
+    }
     if (input.type == T::Leave)
+    {
         hover_ = false;
+    }
+    if (w->tag == L"WSHotkeyEdit" && e.Type == ui::kEventKeyDown && input.ctrl && e.chKey >= 'A' &&
+        e.chKey <= 'Z')
+    {
+        input.text.assign(1, wchar_t(e.chKey));
+    }
     if (!w->Input(input) && w->window && (input.type == T::Wheel || input.type == T::Blur))
+    {
         ui::Box::HandleMessage(e);
+    }
+}
+
+// 顶层窗口先处理弹层，避免菜单外的点击传给下面的控件。
+bool WSHost::RouteWindow(HWND hwnd, UINT message, WPARAM key, LPARAM data)
+{
+    const auto window = reinterpret_cast<uintptr_t>(hwnd);
+    if (message == WM_DESTROY)
+    {
+        WSOverlay::Destroy(window);
+        return false;
+    }
+    WSInput event{WSInput::Type::Key};
+    event.ctrl = ::GetKeyState(VK_CONTROL) < 0;
+    event.shift = ::GetKeyState(VK_SHIFT) < 0;
+    const bool color = WSOverlay::EditingColor(window);
+    if (color && message == WM_LBUTTONUP)
+    {
+        // 弹层只结束自己的拖动，原宿主仍需接收抬起消息以释放鼠标捕获。
+        WSOverlay::Route(window, {WSInput::Type::Release});
+        return false;
+    }
+    if (color && message == WM_CHAR)
+    {
+        if (key < 32 || event.ctrl)
+        {
+            return true;
+        }
+        event.text.assign(1, wchar_t(key));
+    }
+    else if (message == WM_KEYDOWN)
+    {
+        if (key == VK_F12 && WSInspector::Toggle(window))
+        {
+            ::InvalidateRect(hwnd, nullptr, FALSE);
+            ::PostMessageW(hwnd, WM_PAINT, 0, 0);
+            return true;
+        }
+        if (event.ctrl && key >= 'A' && key <= 'Z' && !WSOverlay::Active(window))
+        {
+            std::wstring chord = event.shift ? L"Ctrl+Shift+" : L"Ctrl+";
+            if (WSShortcutManager::Invoke(chord + wchar_t(key), window))
+            {
+                return true;
+            }
+        }
+        if (color)
+        {
+            if (event.ctrl && key == 'V')
+            {
+                event.key = WSInput::Key::Paste;
+                event.text = PasteText(hwnd);
+            }
+            else if (event.ctrl && key == 'C')
+            {
+                event.key = WSInput::Key::Copy;
+            }
+            else if (event.ctrl && key == 'A')
+            {
+                event.key = WSInput::Key::SelectAll;
+            }
+            else if (key == VK_BACK || key == VK_DELETE)
+            {
+                event.key = key == VK_BACK ? WSInput::Key::Back : WSInput::Key::Delete;
+            }
+            else if (key == VK_LEFT || key == VK_RIGHT)
+            {
+                event.key = key == VK_LEFT ? WSInput::Key::Left : WSInput::Key::Right;
+            }
+        }
+        switch (key)
+        {
+        case VK_ESCAPE:
+            event.key = WSInput::Key::Escape;
+            break;
+        case VK_UP:
+            event.key = WSInput::Key::Up;
+            break;
+        case VK_DOWN:
+            event.key = WSInput::Key::Down;
+            break;
+        case VK_RETURN:
+            event.key = WSInput::Key::Enter;
+            break;
+        default:
+            break;
+        }
+    }
+    else
+    {
+        if (!WSOverlay::Active(window) && !WSInspector::Enabled(window))
+        {
+            return false;
+        }
+        POINT pt{GET_X_LPARAM(data), GET_Y_LPARAM(data)};
+        switch (message)
+        {
+        case WM_MOUSEMOVE:
+            event.type = WSInput::Type::Move;
+            break;
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:
+        case WM_RBUTTONDOWN:
+            event.type = WSInput::Type::Press;
+            break;
+        case WM_MOUSEWHEEL:
+            event.type = WSInput::Type::Wheel;
+            event.delta = GET_WHEEL_DELTA_WPARAM(key) > 0 ? -1 : 1;
+            ::ScreenToClient(hwnd, &pt);
+            break;
+        default:
+            return false;
+        }
+        double ratio = 100. / std::max(1u, ui::DpiManager::GetInstance()->GetScale());
+        event.x = int(std::floor((pt.x + .5) * ratio));
+        event.y = int(std::floor((pt.y + .5) * ratio));
+    }
+    if (WSOverlay::Route(window, event) || WSInspector::Route(window, event))
+    {
+        ::InvalidateRect(hwnd, nullptr, FALSE);
+        ::PostMessageW(hwnd, WM_PAINT, 0, 0);
+        return true;
+    }
+    return false;
+}
+
+void WSHost::DrawOverlays(HWND hwnd, ui::IRenderContext* context, const ui::UiRect& bounds)
+{
+    auto id = reinterpret_cast<uintptr_t>(hwnd);
+    if (!WSInspector::Enabled(id) && !WSOverlay::Active(id))
+    {
+        return;
+    }
+    float scale = std::max(1u, ui::DpiManager::GetInstance()->GetScale()) / 100.f;
+    NimRect client{0, 0, int(bounds.GetWidth() / scale), int(bounds.GetHeight() / scale)};
+    auto draw = [&](NimCanvas& p)
+    {
+        WSOverlay::Paint(id, p, client);
+        WSInspector::End(id, p, client);
+    };
+#ifdef NIM_WITH_SKIA
+    if (auto* skia = dynamic_cast<WSWinSkiaContext*>(context))
+    {
+        if (auto* canvas = skia->Begin(scale))
+        {
+            draw(*canvas);
+            return;
+        }
+    }
+#endif
+    WSCanvas canvas(context->GetDC(), scale);
+    draw(canvas);
 }

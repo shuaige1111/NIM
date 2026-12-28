@@ -19,7 +19,10 @@ class UILIB_API WSSelect : public ui::Combo
     bool Choose(const std::wstring& text);
     void Select(int index);
     void Append(const std::wstring& value);
-    bool Expanded() const { return m_pWindow != nullptr; }
+    bool Expanded() const
+    {
+        return m_pWindow != nullptr;
+    }
 
   private:
     std::wstring itemClass_ = L"pickitem";
@@ -28,7 +31,9 @@ class UILIB_API WSSelect : public ui::Combo
 class UILIB_API WSViewport : public ui::ScrollableBox
 {
   public:
-    WSViewport() : ui::ScrollableBox(new ui::VLayout) {}
+    WSViewport() : ui::ScrollableBox(new ui::VLayout)
+    {
+    }
     void SetAttribute(const std::wstring& key, const std::wstring& value) override;
     void Reset();
 };
@@ -72,7 +77,8 @@ class UILIB_API WSCheck : public ui::CheckBox
         ui::UiRect box(x, y - h, x + 2 * h, y + h);
         dc->DrawColor(box, IsSelected() ? 0xff219b8c : 0xff101d2e);
         dc->DrawRect(box, 1, IsSelected() ? 0xff6adecc : 0xff628098);
-        if (IsSelected()) {
+        if (IsSelected())
+        {
             dc->DrawLine({x + 2, y, x + h - 1, y + h / 2}, 2, 0xffffffff);
             dc->DrawLine({x + h - 1, y + h / 2, x + 2 * h - 2, y - h / 2}, 2, 0xffffffff);
         }
@@ -89,7 +95,9 @@ class UILIB_API WSRadio : public ui::Option
         dc->DrawEllipse({x - h, y - h, x + h, y + h}, 1, IsSelected() ? 0xff66e7d4 : 0xff6993b2);
         h = NimUi::Scale(4);
         if (IsSelected())
+        {
             dc->FillEllipse({x - h, y - h, x + h, y + h}, 0xff66e7d4);
+        }
     }
 };
 
@@ -97,13 +105,19 @@ class UILIB_API WSRadio : public ui::Option
 class UILIB_API WSToolbar final : public ui::Box
 {
   public:
-    WSToolbar() : ui::Box(new ui::HLayout) {}
+    WSToolbar() : ui::Box(new ui::HLayout)
+    {
+    }
     void SetAttribute(const std::wstring& name, const std::wstring& value) override
     {
         if (name == L"wrapat")
+        {
             wrap_ = static_cast<int>(std::wcstol(value.c_str(), nullptr, 10));
+        }
         else
+        {
             ui::Box::SetAttribute(name, value);
+        }
     }
     ui::CSize EstimateSize(ui::CSize available) override
     {
@@ -112,11 +126,15 @@ class UILIB_API WSToolbar final : public ui::Box
     void SetPos(ui::UiRect r) override
     {
         if (!Wrap(r.GetWidth()))
+        {
             return ui::Box::SetPos(r);
+        }
         ui::Control::SetPos(r);
         std::vector<ui::Control*> first, second;
         for (int i = 0; i < GetCount(); ++i)
+        {
             (i < wrap_ ? first : second).push_back(GetItemAt(i));
+        }
         int middle = r.top + GetFixedHeight();
         GetLayout()->ArrangeChild(first, {r.left, r.top, r.right, middle});
         GetLayout()->ArrangeChild(second, {r.left, middle, r.right, r.bottom});
@@ -126,14 +144,21 @@ class UILIB_API WSToolbar final : public ui::Box
     bool Wrap(int width)
     {
         if (wrap_ <= 0 || wrap_ >= GetCount())
+        {
             return false;
+        }
         int used = 0;
-        for (int i = 0; i < GetCount(); ++i) {
+        for (int i = 0; i < GetCount(); ++i)
+        {
             auto* item = GetItemAt(i);
             if (!item->IsVisible())
+            {
                 continue;
+            }
             if (used)
+            {
                 used += GetLayout()->GetChildMargin();
+            }
             used += item->GetFixedWidth();
         }
         return used > width;

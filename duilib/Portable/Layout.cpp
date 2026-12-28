@@ -9,12 +9,19 @@ bool NimNode::Interactive() const
 NimNode* NimNode::Hit(int x, int y)
 {
     if (!visible || !rect.Has(x, y))
+    {
         return nullptr;
-    for (int i = int(children.size()) - 1; i >= 0; --i) {
+    }
+    for (int i = int(children.size()) - 1; i >= 0; --i)
+    {
         if (tag == "TabBox" && tab != i)
+        {
             continue;
+        }
         if (auto* child = children[i]->Hit(x, y))
+        {
             return child;
+        }
     }
     return this;
 }
@@ -22,11 +29,17 @@ NimNode* NimNode::Hit(int x, int y)
 int NimNode::WrapAt(int available) const
 {
     if (wrap <= 0 || wrap >= int(children.size()))
+    {
         return 0;
+    }
     int used = -gap;
     for (auto& item : children)
+    {
         if (item->visible)
+        {
             used += std::max(0, item->width) + item->margin.left + item->margin.right + gap;
+        }
+    }
     return used > available ? wrap : 0;
 }
 
@@ -35,22 +48,31 @@ void NimNode::RowLayout(NimRect inner, bool horizontal, int first, int last)
 {
     int remaining = (horizontal ? inner.w : inner.h) + gap;
     int flex = 0;
-    struct Item {
+    struct Item
+    {
         NimNode* node;
         int size, minimum;
     };
     std::vector<Item> list;
-    for (int i = first; i < last; ++i) {
+    for (int i = first; i < last; ++i)
+    {
         auto& node = *children[i];
         if (!node.visible)
+        {
             continue;
+        }
         int v = horizontal ? node.width : node.height;
         int minimum = horizontal ? node.minWidth : node.minHeight;
         if (!horizontal && node.WrapAt(inner.w) && v > 0)
+        {
             v *= 2;
+        }
         if (v < 0)
+        {
             ++flex;
-        else {
+        }
+        else
+        {
             v = std::max(v, minimum);
             remaining -= v;
         }
@@ -59,22 +81,28 @@ void NimNode::RowLayout(NimRect inner, bool horizontal, int first, int last)
         list.push_back({&node, v, minimum});
     }
     // 最小尺寸超过均分值时先给它固定尺寸，再均分其余空间。
-    for (bool changed = true; changed && flex;) {
+    for (bool changed = true; changed && flex;)
+    {
         changed = false;
         for (auto& item : list)
-            if (item.size < 0 && flex && item.minimum > remaining / flex) {
+        {
+            if (item.size < 0 && flex && item.minimum > remaining / flex)
+            {
                 item.size = item.minimum;
                 remaining -= item.size;
                 --flex;
                 changed = true;
             }
+        }
     }
     int start = horizontal ? inner.x : inner.y;
-    for (auto& item : list) {
+    for (auto& item : list)
+    {
         auto& node = *item.node;
         auto m = node.margin;
         int size = item.size;
-        if (size < 0) {
+        if (size < 0)
+        {
             size = std::max(0, remaining / flex);
             --flex;
             remaining -= size;
@@ -86,7 +114,9 @@ void NimNode::RowLayout(NimRect inner, bool horizontal, int first, int last)
         int x = (horizontal ? start : inner.x) + m.left;
         int y = (horizontal ? inner.y : start) + m.top;
         if (horizontal && node.Get("valign") == "center")
+        {
             y += (inner.h - h - m.top - m.bottom) / 2;
+        }
         node.Arrange({x, y, w, h});
         start += size + gap + (horizontal ? m.left + m.right : m.top + m.bottom);
     }
@@ -95,43 +125,64 @@ void NimNode::RowLayout(NimRect inner, bool horizontal, int first, int last)
 void NimNode::Arrange(NimRect area)
 {
     rect = area;
-    if (widget) {
+    if (widget)
+    {
         widget->Arrange(area, children.size());
-        for (size_t i = 0; i < children.size(); ++i) {
+        for (size_t i = 0; i < children.size(); ++i)
+        {
             auto slot = widget->Slot(i);
             if (slot.w <= 0 || slot.h <= 0)
+            {
                 children[i]->rect = {};
+            }
             else
+            {
                 children[i]->Arrange(slot);
+            }
         }
         return;
     }
-    if (grid) {
+    if (grid)
+    {
         grid->Reflow(grid->table, area.w, area.h, 100);
         return;
     }
     if (children.empty())
+    {
         return;
+    }
     NimRect inner{area.x + padding.left, area.y + padding.top,
                   std::max(0, area.w - padding.left - padding.right),
                   std::max(0, area.h - padding.top - padding.bottom)};
-    if (tag == "HBox" || tag == "WSToolbar") {
-        if (int split = WrapAt(inner.w)) {
+    if (tag == "HBox" || tag == "WSToolbar")
+    {
+        if (int split = WrapAt(inner.w))
+        {
             inner.h /= 2;
             RowLayout(inner, true, 0, split);
             inner.y += inner.h;
             RowLayout(inner, true, split, children.size());
-        } else
+        }
+        else
+        {
             RowLayout(inner, true, 0, children.size());
-    } else if (tag == "VBox")
+        }
+    }
+    else if (tag == "VBox")
+    {
         RowLayout(inner, false, 0, children.size());
-    else if (tag == "WSViewport") {
+    }
+    else if (tag == "WSViewport")
+    {
         int contentWidth = inner.w, contentHeight = -gap;
         for (auto& c : children)
-            if (c->visible) {
+        {
+            if (c->visible)
+            {
                 contentWidth = std::max({contentWidth, c->width, c->minWidth});
                 contentHeight += std::max(c->height < 0 ? inner.h : c->height, c->minHeight) + gap;
             }
+        }
         maxX = std::max(0, contentWidth - inner.w);
         maxY = std::max(0, contentHeight - inner.h);
         scrollX = std::clamp(scrollX, 0, maxX);
@@ -141,9 +192,15 @@ void NimNode::Arrange(NimRect area)
         inner.w = contentWidth;
         inner.h = std::max(contentHeight, inner.h);
         RowLayout(inner, false, 0, children.size());
-    } else {
+    }
+    else
+    {
         for (auto& c : children)
+        {
             if (c->visible)
+            {
                 c->Arrange(inner);
+            }
+        }
     }
 }

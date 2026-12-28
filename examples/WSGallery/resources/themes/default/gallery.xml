@@ -18,11 +18,11 @@
         <WSSegmented name="catalogMode" height="36" items="示例分类|查找控件" theme="dark" />
         <WSMdiArea name="catalog" theme="dark" layout="tabs" showtabs="false" items="分类|检索">
           <WSSideNav name="navigation" theme="dark" density="comfortable"
-                     icons="01    |02    |03    |04    |05    |06    |07    |08    |09    |10    "
-                     items="控件总览|图表与数据|工作区布局|表格与列表|数值与颜色|输入与选择|导航与命令|状态与反馈|图像与视口|文件与目录" />
+                     icons="01    |02    |03    |04    |05    |06    |07    |08    |09    |10    |11    |12    |13    |14    |15    |16    |17    "
+                     items="控件总览|图表与数据|工作区布局|表格与列表|数值与颜色|输入与选择|导航与命令|状态与反馈|图像与视口|文件与目录|主题与按钮|表单与校验|数据模型|停靠与节点|图标库|文档与文件|计划与标尺" />
           <WSCommandPalette name="lookup" theme="dark" placeholder="中文名或 WS 类名" />
         </WSMdiArea>
-        <WSRenderView name="rail" height="112" />
+        <WSRenderView name="rail" height="96" />
       </VBox>
       <VBox padding="24,14,24,15" childmargin="14">
         <HBox height="66" childmargin="14">
@@ -63,7 +63,7 @@
             </VBox>
             <VBox class="card">
               <Label class="section" text="图表样式" />
-              <WSTabBar name="chartType" items="平滑曲线|折线|面积|柱状|散点|饼图|热力" theme="office" accent="#445BD6" height="34" />
+              <WSTabBar name="chartType" items="平滑曲线|折线|面积|柱状|散点|饼图|热力|环形|雷达|水平条|误差棒|堆叠|箱线|极坐标|直方图" columns="8" theme="office" accent="#445BD6" height="62" />
               <WSChart name="plot" draggable="false" accent="#445BD6" cell="19" />
               <HBox height="36" childmargin="18">
                 <WSSwitch name="drag" text="允许拖动" width="132" checked="false" accent="#445BD6" />
@@ -116,7 +116,8 @@
                 <WSAdjustSlider name="adjust" min="-1" max="1" step="0.01" height="34" accent="#475FDE" />
                 <HBox height="34">
                   <Label class="label" text="曲线数量" width="stretch" />
-                  <WSSpinBox name="lines" min="2" max="24" value="14" width="136" />
+                  <WSSegmented name="spinLayout" items="左右|右侧" width="106" />
+                  <WSSpinBox name="lines" min="2" max="24" value="14" width="116" margin="10,0,0,0" />
                 </HBox>
                 <Label class="note" text="线条颜色   /   WSColorPicker" />
                 <WSColorPicker name="color" position="0.32" colors="#5261D9|#21CBC9|#85CD6B|#F4B945|#EC6272" />
@@ -233,6 +234,161 @@
                   <WSRenderView name="pathDetail" height="64" />
                 </VBox>
               </HBox>
+            </VBox>
+            <VBox childmargin="14">
+              <VBox class="card" height="178">
+                <HBox height="36" childmargin="12">
+                  <Label class="section" text="主题与命令" width="stretch" />
+                  <WSSegmented name="themes" width="356" items="浅色|深色|Office|IDE|极简" />
+                </HBox>
+                <HBox height="38" childmargin="12">
+                  <WSButton name="sampleButton" icon="play" text="运行" appearance="primary" />
+                  <WSToggleButton name="sampleToggle" icon="lock" text="锁定" />
+                  <WSSplitButton name="splitAction" icon="save" text="保存" items="另存为|保存副本|导出" />
+                  <WSIconButton name="starAction" icon="star" width="46" />
+                  <WSBadge text="12" width="66" />
+                  <WSAvatar text="WS" width="48" />
+                </HBox>
+                <HBox height="36" childmargin="12">
+                  <WSButtonGroup name="views" items="列表|图标|详细" />
+                  <WSMenuBar name="demoMenu" items="文件|编辑|视图" groups="打开|新建;复制|粘贴;放大|缩小" />
+                  <WSRating name="stars" value="4" width="160" />
+                  <WSHyperlink name="docsLink" text="查看图标" width="116" />
+                </HBox>
+              </VBox>
+              <HBox childmargin="14">
+                <VBox class="card">
+                  <Label class="section" text="弹出内容" />
+                  <HBox height="38" childmargin="10">
+                    <WSPopup name="popup" text="菜单" items="复制|粘贴|重命名|删除" />
+                    <WSMessageBox name="msg" text="确认框" title="继续当前操作？" items="继续|取消" />
+                    <WSDialog name="dialogDemo" text="对话框" title="选择一个操作" items="新建|打开|取消" />
+                  </HBox>
+                  <HBox height="38" childmargin="10">
+                    <WSPopover name="pop" text="浮层" title="快速操作" items="放大|缩小|复位" />
+                    <WSTeachingTip name="teach" text="引导提示" title="按 F12 拾取控件" items="知道了" />
+                  </HBox>
+                  <WSInfoBar text="已启用新的外观，点击收起" height="36" />
+                  <WSDivider text="加载状态" height="22" />
+                  <HBox childmargin="10">
+                    <WSSkeleton />
+                    <WSLoading text="加载中" />
+                  </HBox>
+                </VBox>
+                <VBox class="card">
+                  <WSCard text="容器与展开状态">
+                    <WSExpander text="展开查看详情">
+                      <WSToolTip text="图标跟随当前主题颜色" />
+                    </WSExpander>
+                  </WSCard>
+                  <WSDrawer text="展开侧栏" panelwidth="224">
+                    <WSButton text="操作" icon="settings" />
+                  </WSDrawer>
+                </VBox>
+              </HBox>
+            </VBox>
+            <HBox childmargin="14">
+              <VBox class="card">
+                <Label class="section" text="格式和校验" />
+                <WSForm name="form">
+                  <WSFormItem text="服务器地址" required="true">
+                    <WSIPAddressEdit name="ip" text="127.0.0.1" required="true" />
+                  </WSFormItem>
+                  <WSFormItem text="编号">
+                    <WSMaskedEdit name="mask" mask="###-####" text="138-0123" />
+                  </WSFormItem>
+                  <WSFormItem text="尺寸">
+                    <WSUnitEdit name="unit" unit="mm" min="0" max="500" text="80" />
+                  </WSFormItem>
+                  <WSFormItem text="快捷键">
+                    <WSHotkeyEdit name="hotkey" placeholder="按下组合键" />
+                  </WSFormItem>
+                  <WSFormItem text="城市">
+                    <WSAutoComplete name="complete" items="上海|北京|深圳|南京|杭州|成都" />
+                  </WSFormItem>
+                </WSForm>
+                <WSButton name="validate" text="校验表单" icon="check-circle" appearance="primary" height="40" />
+              </VBox>
+              <VBox class="card">
+                <Label class="section" text="层级与日期" />
+                <WSTreeSelect name="treeSelect" height="38" items="素材|素材/图片|素材/封面|文档|文档/规范" placeholder="选择层级" />
+                <WSCascader name="cascade" height="38" items="浙江/杭州/西湖区|浙江/宁波/海曙区|江苏/南京/鼓楼区" placeholder="选择省市区" />
+                <WSCalendar name="calendar" text="2026-12-28" />
+              </VBox>
+            </HBox>
+            <VBox class="card">
+              <HBox height="38" childmargin="12">
+                <Label class="section" text="模型与属性编辑器" width="stretch" />
+                <WSButton name="reorder" width="126" text="重排行数据" icon="repeat" />
+                <WSButton name="addRecord" width="120" text="新建记录" icon="plus" />
+              </HBox>
+              <Label class="note" text="选择记录后重排数据，选中项仍按记录标识保留。勾选框和下拉框可直接编辑。" />
+              <WSGridEx name="modelGrid" items="名称|启用|进度|状态" editable="true" widths="200|90|240|180"
+                        headers="基本信息|基本信息|执行情况|执行情况" frozenrows="1" cellselection="true" />
+              <HBox childmargin="16">
+                <WSTreeGrid name="treeGrid" items="目录|数量" widths="228|86" rows="素材|5;&gt;图像|3;&gt;矢量|2;文档|2;&gt;规范|2" />
+                <WSPropertyGrid name="props" items="属性|值" rows="可见|true;颜色|#465FD2;样式|曲线;宽度|4;日期|2026-12-28" />
+              </HBox>
+            </VBox>
+            <VBox class="card">
+              <HBox height="38" childmargin="12">
+                <Label class="section" text="停靠与连线" width="stretch" />
+                <WSButton name="addNode" text="新增节点" icon="plus" width="120" />
+                <WSButton name="restoreDock" text="还原布局" icon="refresh-cw" width="122" />
+              </HBox>
+              <Label class="note" text="拖动面板标题到边缘停靠，按 Shift 拖动可浮动。从节点右端拖到另一节点左端创建连线。" />
+              <WSDockManager name="docks" edges="left|center|center" items="节点列表|流程图|布局画布" panelsize="164">
+                <WSGridEx name="nodeList" items="节点" showheader="false" widths="160" />
+                <WSNodeEditor name="graph" nodes="A|输入|28|46;B|处理|235|154;C|输出|422|52" links="A|B;B|C" />
+                <WSCanvasEditor positions="32,32,140,42;200,32,156,42;32,112,292,40" grid="12">
+                  <WSButton text="打开" icon="folder" />
+                  <WSButton text="确认" appearance="primary" />
+                  <WSSlider value="44" />
+                </WSCanvasEditor>
+              </WSDockManager>
+            </VBox>
+            <VBox class="card">
+              <HBox height="38" childmargin="14">
+                <Label class="section" text="矢量图标" width="stretch" />
+                <WSSearchBox name="iconQuery" width="232" placeholder="按图标名称过滤" />
+                <WSButton name="prevIcons" width="98" text="上一页" />
+                <WSButton name="nextIcons" width="98" text="下一页" />
+              </HBox>
+              <Label class="note" text="点击图标复制名称，可用于 WSIcon 和按钮的 icon 属性。" />
+              <WSRenderView name="iconSheet" />
+              <HBox height="40" childmargin="12">
+                <WSIcon name="chosenIcon" icon="star" width="54" size="30" />
+                <WSButton name="iconPreview" icon="star" text="star" width="240" appearance="primary" />
+                <WSRenderView name="iconCount" />
+              </HBox>
+            </VBox>
+            <VBox class="card">
+              <HBox height="36" childmargin="10">
+                <Label class="section" text="文本工作区" width="stretch" />
+                <WSButton name="undoText" width="98" text="撤销" icon="corner-up-left" />
+                <WSButton name="resetText" width="98" text="重置" icon="rotate-ccw" />
+                <WSButton name="nextDiff" width="136" text="下一处差异" icon="arrow-down" appearance="primary" />
+              </HBox>
+              <Label class="note" text="编辑右侧文本，下方同步显示差异。双击选中整行，Ctrl+Z 撤销，Ctrl+Y 重做。" />
+              <HBox childmargin="12">
+                <WSFileExplorer name="explorer" width="270" defer="true" density="compact" />
+                <WSCodeEditor name="codeEdit" theme="ide" />
+              </HBox>
+              <HBox childmargin="12">
+                <WSDiffViewer name="diff" density="compact" />
+                <WSReportViewer name="report" width="238" />
+              </HBox>
+            </VBox>
+            <VBox class="card">
+              <HBox height="36" childmargin="12">
+                <Label class="section" text="排期与进度" width="stretch" />
+                <WSButton name="resetSchedule" width="138" text="重置任务" icon="refresh-cw" />
+              </HBox>
+              <Label class="note" text="拖动色条移动任务，拖动端点调整工期。底部缩略图可平移时间范围。" />
+              <WSRuler name="scaleDays" height="38" min="0" max="30" divisions="10" value="6" />
+              <WSGanttChart name="plan" editable="true" max="15" density="comfortable"
+                            tasks="需求整理|1|5|1;交互原型|3|8|0.9;视觉设计|6|12|0.7;功能开发|9|20|0.45;体验评审|15|23|0.1;文档编写|18|27|0.2;上线准备|25|30|0" />
+              <WSMinimap name="timelineMap" height="78" viewwidth="0.5" viewheight="1" />
             </VBox>
           </WSMdiArea>
           <WSRenderView name="source" theme="dark" />

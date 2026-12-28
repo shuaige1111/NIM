@@ -11,7 +11,8 @@
 #endif
 
 // 固定布局的参数由 NimDui 持有，所有 Skia 对象和字符串都在 NimSkia 内部创建、释放。
-struct WSSkiaText {
+struct WSSkiaText
+{
     const wchar_t* value = nullptr;
     size_t length = 0;
     const wchar_t* family = nullptr;
@@ -21,7 +22,8 @@ struct WSSkiaText {
     bool wrap = false, ellipsis = true, clip = true;
 };
 
-struct WSSkiaPoint {
+struct WSSkiaPoint
+{
     float x, y;
     uint8_t type;
 };
@@ -37,6 +39,9 @@ class WS_SKIA_API WSSkiaSurface final
     static bool TextReady();
     bool Attach(void* pixels, int width, int height, size_t stride, bool bottomUp);
     void Detach();
+    // 导出使用独立画布，编码结果由当前画布持有，跨模块调用方只复制字节。
+    bool BeginPdf(int width, int height);
+    const uint8_t* FinishExport(size_t& length);
     void Begin(float scale, int offsetX, int offsetY, const NimRect* clip, int count);
     void Save(NimRect clip);
     void Restore();

@@ -4,7 +4,8 @@
 class WS_UI_API WSViewer : public WSWidget
 {
   public:
-    struct WSImage {
+    struct WSImage
+    {
         int width = 0, height = 0;
         std::vector<uint32_t> pixels;
         std::wstring caption;
@@ -16,13 +17,16 @@ class WS_UI_API WSViewer : public WSWidget
     void Reset();
 
   protected:
-    explicit WSViewer(const std::wstring& type) : WSWidget(type) {}
+    explicit WSViewer(const std::wstring& type) : WSWidget(type)
+    {
+    }
     void Load() override;
     void Draw(NimCanvas& p) override;
     bool Handle(const WSInput& e) override;
 
   private:
-    struct WSTransform {
+    struct WSTransform
+    {
         double zoom = 1, x = 0, y = 0;
     };
     std::vector<WSImage> frames_;
@@ -30,23 +34,53 @@ class WS_UI_API WSViewer : public WSWidget
     int drag_ = -1, x_ = 0, y_ = 0;
     NimRect Panel(int index) const;
     int Panels() const;
-    int Id(int i) const { return Flag(L"linked", true) ? 0 : i; }
+    int Id(int i) const
+    {
+        return Flag(L"linked", true) ? 0 : i;
+    }
 };
 
 class WS_UI_API WSImageViewer final : public WSViewer
 {
   public:
-    WSImageViewer() : WSViewer(L"WSImageViewer") {}
+    WSImageViewer() : WSViewer(L"WSImageViewer")
+    {
+    }
 };
 
 class WS_UI_API WSImageGallery final : public WSViewer
 {
   public:
-    WSImageGallery() : WSViewer(L"WSImageGallery") {}
+    WSImageGallery() : WSViewer(L"WSImageGallery")
+    {
+    }
 };
 
 class WS_UI_API WSRenderView final : public WSViewer
 {
   public:
-    WSRenderView() : WSViewer(L"WSRenderView") {}
+    WSRenderView() : WSViewer(L"WSRenderView")
+    {
+    }
+    // 自绘内容按需参与宿主的帧调度，静态视图没有额外的定时唤醒。
+    std::function<bool()> needsFrame;
+    std::function<bool(WSClock::time_point)> advance;
+    std::function<bool()> acceptsText;
+    std::function<bool()> acceptsPaste;
+    bool CanPaste() const override
+    {
+        return acceptsPaste ? acceptsPaste() : AcceptsText();
+    }
+    bool Animated() const override
+    {
+        return needsFrame && needsFrame();
+    }
+    bool Tick(WSClock::time_point now) override
+    {
+        return advance && advance(now);
+    }
+    bool AcceptsText() const override
+    {
+        return acceptsText && acceptsText();
+    }
 };

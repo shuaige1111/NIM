@@ -5,8 +5,10 @@
 bool WSTableData::CompleteRows(Table& table)
 {
     bool complete = true;
-    for (auto& row : table.rows) {
-        if (row.cells.size() < table.columns.size()) {
+    for (auto& row : table.rows)
+    {
+        if (row.cells.size() < table.columns.size())
+        {
             row.cells.resize(table.columns.size());
             complete = false;
         }
@@ -18,7 +20,9 @@ bool WSTableData::CompleteRows(Table& table)
 int WSTableData::Geometry::Ratio(int value, int numerator, int denominator)
 {
     if (denominator <= 0)
+    {
         return 0;
+    }
     const auto product = static_cast<std::int64_t>(value) * numerator;
     return static_cast<int>((product + (product < 0 ? -1 : 1) * (denominator / 2)) / denominator);
 }
@@ -26,7 +30,8 @@ int WSTableData::Geometry::Ratio(int value, int numerator, int denominator)
 // 先给滚动条留出位置，再计算可见行和每列的边界。
 void WSTableData::Geometry::Reflow(const Table& table, int width, int height, int scale)
 {
-    const auto pixels = [scale](int size) {
+    const auto pixels = [scale](int size)
+    {
         return (std::max)(1, Ratio(size, scale, 100));
     };
     const int topRow = y_ / line_;
@@ -34,10 +39,13 @@ void WSTableData::Geometry::Reflow(const Table& table, int width, int height, in
     head_ = pixels(38);
     bar_ = pixels(12);
     if (columnWidths_.size() != table.columns.size())
+    {
         columnWidths_.clear();
+    }
     int needed = 0;
     edges_ = {0};
-    for (size_t i = 0; i < table.columns.size(); ++i) {
+    for (size_t i = 0; i < table.columns.size(); ++i)
+    {
         needed += columnWidths_.empty() ? pixels(table.columns[i].width) : columnWidths_[i];
         edges_.push_back(needed);
     }
@@ -46,11 +54,16 @@ void WSTableData::Geometry::Reflow(const Table& table, int width, int height, in
     width_ = (std::max)(0, width - (rowsHeight > height_ ? bar_ : 0));
     height_ = (std::max)(0, height - head_ - (needed > width_ ? bar_ : 0));
     if (needed && width_ > needed && columnWidths_.empty())
+    {
         for (auto& edge : edges_)
+        {
             edge = Ratio(edge, width_, needed);
+        }
+    }
     maxX_ = (std::max)(0, needed - width_);
     // 可滚动时把零头均摊到每行，底部不露出半截汉字。
-    if (height_ >= line_ && rowsHeight > height_) {
+    if (height_ >= line_ && rowsHeight > height_)
+    {
         const int slots = height_ / line_;
         line_ = (std::min)(height_ / slots, pixels(44));
     }

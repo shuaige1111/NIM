@@ -9,10 +9,13 @@ class CairoCanvas final : public NimCanvas, public WSWindowSurface
   public:
     CairoCanvas(xcb_connection_t* c, xcb_window_t id, xcb_visualtype_t* visual, int w, int h, double scale);
     ~CairoCanvas() override;
-    NimCanvas& Canvas() override { return *this; }
+    NimCanvas& Canvas() override
+    {
+        return *this;
+    }
     bool Ready() const;
     void Resize(int w, int h) override;
-    void Present() override;
+    void Present(NimRect region) override;
     void Pixels(NimRect r, const uint32_t* bgra, int width, int height) override;
     void Save(NimRect clip) override;
     void Restore() override;

@@ -14,12 +14,18 @@ class UILIB_API WSGrid final : public ui::Control, private WSTableData::Geometry
     std::function<void(TableRow, int, bool)> pick;
     std::function<void(TableRow)> context;
     const TableRow* Current() const;
-    const Table& Displayed() const { return table_; }
+    const Table& Displayed() const
+    {
+        return table_;
+    }
     void Present(Table data, const ViewFilter& view, bool reset);
     void Copy();
     void Paint(ui::IRenderContext* dc, const ui::UiRect& clip) override;
     void HandleMessage(ui::EventArgs& e) override;
-    UINT GetControlFlags() const override { return UIFLAG_TABSTOP; }
+    UINT GetControlFlags() const override
+    {
+        return UIFLAG_TABSTOP;
+    }
     void SetPos(ui::UiRect rect) override;
 
   private:

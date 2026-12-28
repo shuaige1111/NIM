@@ -5,7 +5,10 @@
 class WSSkiaCanvas final : public NimCanvas
 {
   public:
-    WSSkiaSurface& Surface() { return surface_; }
+    WSSkiaSurface& Surface()
+    {
+        return surface_;
+    }
     void Save(NimRect clip) override;
     void Restore() override;
     void Fill(NimRect r, uint32_t color) override;

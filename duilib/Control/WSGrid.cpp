@@ -14,21 +14,32 @@ void WSGrid::Present(Table data, const ViewFilter& view, bool reset)
     const auto id = record ? record->identity : L"";
     if (data.columns.size() != table_.columns.size() ||
         !std::equal(data.columns.begin(), data.columns.end(), table_.columns.begin(),
-                    [](const auto& a, const auto& b) { return a.title == b.title; })) {
+                    [](const auto& a, const auto& b)
+                    {
+                        return a.title == b.title;
+                    }))
+    {
         columnWidths_.clear();
         resizing_ = -1;
     }
     if (!WSTableData::CompleteRows(data))
+    {
         NimLog::Warn("ui.grid.incomplete_rows");
+    }
     table_ = std::move(data);
     state_ = view;
     current_ = hover_ = -1;
-    if (reset) {
+    if (reset)
+    {
         x_ = y_ = 0;
         drag_ = 0;
-    } else if (!id.empty()) {
-        for (int i = 0; i < int(table_.rows.size()); ++i) {
-            if (table_.rows[i].identity == id) {
+    }
+    else if (!id.empty())
+    {
+        for (int i = 0; i < int(table_.rows.size()); ++i)
+        {
+            if (table_.rows[i].identity == id)
+            {
                 current_ = i;
                 break;
             }
@@ -61,7 +72,9 @@ ui::UiRect WSGrid::Thumb(bool horizontal) const
     int span = horizontal ? width_ : height_;
     int limit = horizontal ? maxX_ : maxY_;
     if (!limit || !span)
+    {
         return {};
+    }
     int length = (std::min)(span, (std::max)(bar_ * 2, Ratio(span, span, span + limit)));
     int pos = Ratio(span - length, horizontal ? x_ : y_, limit);
     return horizontal ? ui::UiRect(pos, height_ + head_, pos + length, height_ + head_ + bar_)
@@ -71,8 +84,12 @@ ui::UiRect WSGrid::Thumb(bool horizontal) const
 int WSGrid::BorderAt(int x) const
 {
     for (int i = 1; i < int(edges_.size()); ++i)
+    {
         if (std::abs(edges_[i] - x_ - x) <= NimUi::Scale(4))
+        {
             return i - 1;
+        }
+    }
     return -1;
 }
 
@@ -80,8 +97,12 @@ int WSGrid::BorderAt(int x) const
 void WSGrid::ResizeColumn(int index, int width)
 {
     if (columnWidths_.empty())
+    {
         for (size_t i = 1; i < edges_.size(); ++i)
+        {
             columnWidths_.push_back(edges_[i] - edges_[i - 1]);
+        }
+    }
     columnWidths_[index] = std::clamp(width, NimUi::Scale(56), NimUi::Scale(640));
     Layout();
     Invalidate();
@@ -91,12 +112,17 @@ void WSGrid::Copy()
 {
     const auto* row = Current();
     if (!row || !GetWindow())
+    {
         return;
+    }
     std::wstring value;
     // 保留首列空单元格，粘贴到表格时后续列不会左移。
-    for (size_t i = 0; i < row->cells.size(); ++i) {
+    for (size_t i = 0; i < row->cells.size(); ++i)
+    {
         if (i)
+        {
             value += L"\t";
+        }
         value += row->cells[i].text;
     }
     NimUi::Copy(GetWindow()->GetHWND(), value);

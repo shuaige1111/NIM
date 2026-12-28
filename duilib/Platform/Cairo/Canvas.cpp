@@ -21,11 +21,17 @@ bool CairoCanvas::Ready() const
 void CairoCanvas::Reset()
 {
     if (layout_)
+    {
         g_object_unref(layout_);
+    }
     if (cr_)
+    {
         cairo_destroy(cr_);
+    }
     if (buffer_)
+    {
         cairo_surface_destroy(buffer_);
+    }
 }
 
 CairoCanvas::~CairoCanvas()
@@ -49,7 +55,9 @@ void CairoCanvas::Resize(int w, int h)
 void CairoCanvas::Pixels(NimRect r, const uint32_t* bgra, int width, int height)
 {
     if (r.w <= 0 || r.h <= 0 || !bgra || width <= 0 || height <= 0)
+    {
         return;
+    }
     auto* data = reinterpret_cast<unsigned char*>(const_cast<uint32_t*>(bgra));
     auto* surface = cairo_image_surface_create_for_data(data, CAIRO_FORMAT_ARGB32, width, height, width * 4);
     Save(r);
@@ -61,16 +69,21 @@ void CairoCanvas::Pixels(NimRect r, const uint32_t* bgra, int width, int height)
     cairo_surface_destroy(surface);
 }
 
-void CairoCanvas::Present()
+void CairoCanvas::Present(NimRect region)
 {
     auto* dc = cairo_create(screen_);
+    cairo_rectangle(dc, std::floor(region.x * scale_), std::floor(region.y * scale_),
+                    std::ceil(region.w * scale_) + 1, std::ceil(region.h * scale_) + 1);
+    cairo_clip(dc);
     cairo_set_source_surface(dc, buffer_, 0, 0);
     cairo_set_operator(dc, CAIRO_OPERATOR_SOURCE);
     cairo_paint(dc);
     cairo_destroy(dc);
     cairo_surface_flush(screen_);
     if (cairo_surface_status(screen_) != CAIRO_STATUS_SUCCESS || cairo_status(cr_) != CAIRO_STATUS_SUCCESS)
+    {
         throw std::runtime_error("Cairo rendering failed");
+    }
 }
 
 void CairoCanvas::Color(uint32_t c)
@@ -94,7 +107,9 @@ void CairoCanvas::Restore()
 void CairoCanvas::Fill(NimRect r, uint32_t color)
 {
     if (!color || r.w <= 0 || r.h <= 0)
+    {
         return;
+    }
     Color(color);
     cairo_rectangle(cr_, r.x, r.y, r.w, r.h);
     cairo_fill(cr_);
@@ -143,14 +158,18 @@ int CairoCanvas::Width(const std::wstring& value, int size, bool bold)
 void CairoCanvas::Text(NimRect r, const std::wstring& value, uint32_t color, int size, int align, bool bold)
 {
     if (value.empty() || r.w <= 0 || r.h <= 0)
+    {
         return;
+    }
     Set(value, size, bold, r.w);
     PangoRectangle ink{}, logical{};
     pango_layout_get_pixel_extents(layout_, &ink, &logical);
     int left = r.x + (align == 1 ? (r.w - logical.width) / 2 : align == 2 ? r.w - logical.width : 0);
     int top = r.y + (r.h - logical.height) / 2 - logical.y;
     if (ink.height <= r.h)
+    {
         top = std::clamp(top, r.y - ink.y, r.Bottom() - ink.height - ink.y);
+    }
     Save(r);
     Color(color);
     cairo_move_to(cr_, left, top);

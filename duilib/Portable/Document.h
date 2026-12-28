@@ -9,11 +9,13 @@
 #include <optional>
 #include <set>
 
-struct NimInsets {
+struct NimInsets
+{
     int left{}, top{}, right{}, bottom{};
 };
 
-struct NimInput {
+struct NimInput
+{
     enum class Key
     {
         Other,
@@ -43,7 +45,8 @@ struct NimInput {
     char letter = 0;
 };
 
-struct NimNode {
+struct NimNode
+{
     using Props = std::map<std::string, std::string>;
     std::string tag, style;
     std::wstring name, text;
@@ -72,7 +75,10 @@ struct NimNode {
     std::string Get(const std::string& key, const std::string& fallback = {}) const;
     int Number(const std::string& key, int fallback = 0) const;
     NimInsets Insets(const std::string& key) const;
-    bool Editable() const { return tag == "WSEdit" || tag == "WSDate"; }
+    bool Editable() const
+    {
+        return tag == "WSEdit" || tag == "WSDate";
+    }
     bool Interactive() const;
     void Select(int i);
     void SetItems(std::vector<std::wstring> choices, int i = 0);
@@ -95,10 +101,14 @@ class NimDocument
   public:
     explicit NimDocument(const NimResources& resources);
     // 宿主注册自己绘制的标签，库内无需包含业务类型。
-    void RegisterCustomTag(const std::string& tag) { nodeTags_.insert(tag); }
+    void RegisterCustomTag(const std::string& tag)
+    {
+        nodeTags_.insert(tag);
+    }
     std::unique_ptr<NimNode> Load(const std::string& path) const;
     uint32_t Color(const std::string& name, uint32_t fallback = 0) const;
-    struct Font {
+    struct Font
+    {
         int size = 14;
         bool bold = false;
     };

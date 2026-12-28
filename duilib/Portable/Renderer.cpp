@@ -33,7 +33,8 @@ void WSRenderTarget::AttachRenderer()
 {
     auto& state = WSRenderSettings::Instance();
     std::lock_guard guard(state.lock);
-    if (owner_ == std::thread::id{}) {
+    if (owner_ == std::thread::id{})
+    {
         state.windows.push_back(this);
         owner_ = std::this_thread::get_id();
     }
@@ -42,7 +43,9 @@ void WSRenderTarget::AttachRenderer()
 void WSRenderTarget::DetachRenderer()
 {
     if (owner_ == std::thread::id{})
+    {
         return;
+    }
     auto& state = WSRenderSettings::Instance();
     std::lock_guard guard(state.lock);
     auto& windows = state.windows;
@@ -58,7 +61,9 @@ WSRenderTarget::~WSRenderTarget()
 WSRenderer::Backend WSRenderer::Resolve(Backend backend)
 {
     if (backend != Backend::Native)
+    {
         return backend;
+    }
 #ifdef _WIN32
     return Backend::GdiPlus;
 #else
@@ -70,7 +75,9 @@ bool WSRenderer::Available(Backend backend)
 {
 #ifdef NIM_WITH_SKIA
     if (backend == Backend::Skia)
+    {
         return WSSkiaSurface::TextReady();
+    }
 #endif
     return Resolve(backend) == Resolve(Backend::Native);
 }
@@ -79,37 +86,58 @@ bool WSRenderer::Available(Backend backend)
 bool WSRenderer::SetBackend(Backend backend)
 {
     if (!Available(backend))
+    {
         return false;
+    }
     auto& state = WSRenderSettings::Instance();
     backend = Resolve(backend);
     bool ready = true;
     {
         std::lock_guard guard(state.lock);
         if (Current() == backend)
+        {
             return true;
+        }
         for (auto* window : state.windows)
+        {
             if (window->owner_ != std::this_thread::get_id())
+            {
                 return false;
+            }
+        }
 
-        try {
-            for (auto* window : state.windows) {
-                if (!window->PrepareRenderer(backend)) {
+        try
+        {
+            for (auto* window : state.windows)
+            {
+                if (!window->PrepareRenderer(backend))
+                {
                     ready = false;
                     break;
                 }
             }
-        } catch (const std::exception&) {
+        }
+        catch (const std::exception&)
+        {
             ready = false;
         }
         if (ready)
+        {
             state.backend.store(backend);
+        }
         for (auto* window : state.windows)
+        {
             window->FinishRenderer(ready);
+        }
     }
     if (ready)
+    {
         NimLog::Info(std::string("ui.renderer=") + Name());
+    }
     else
+    {
         NimLog::Warn("ui.renderer.change_failed");
+    }
     return ready;
 }
 
@@ -121,15 +149,25 @@ bool WSRenderer::Select(Backend backend)
 bool WSRenderer::Select(const char* name)
 {
     if (!name)
+    {
         return false;
+    }
     if (!std::strcmp(name, "skia"))
+    {
         return SetBackend(Backend::Skia);
+    }
     if (!std::strcmp(name, "native"))
+    {
         return SetBackend(Backend::Native);
+    }
     if (!std::strcmp(name, "cairo"))
+    {
         return SetBackend(Backend::Cairo);
+    }
     if (!std::strcmp(name, "gdiplus") || !std::strcmp(name, "gdi+"))
+    {
         return SetBackend(Backend::GdiPlus);
+    }
     return false;
 }
 
@@ -147,12 +185,15 @@ const char* WSRenderer::Name()
 void WSRenderer::Start()
 {
     static std::once_flag startup;
-    std::call_once(startup, [] {
-        // 先确认文字服务可用，避免窗口实际由原生后端绘制却显示为 Skia。
-        if (Current() == Backend::Skia && !Available(Backend::Skia)) {
-            WSRenderSettings::Instance().backend.store(Resolve(Backend::Native));
-            NimLog::Warn("ui.skia.text_unavailable");
-        }
-        NimLog::Info(std::string("ui.renderer=") + Name());
-    });
+    std::call_once(startup,
+                   []
+                   {
+                       // 先确认文字服务可用，避免窗口实际由原生后端绘制却显示为 Skia。
+                       if (Current() == Backend::Skia && !Available(Backend::Skia))
+                       {
+                           WSRenderSettings::Instance().backend.store(Resolve(Backend::Native));
+                           NimLog::Warn("ui.skia.text_unavailable");
+                       }
+                       NimLog::Info(std::string("ui.renderer=") + Name());
+                   });
 }

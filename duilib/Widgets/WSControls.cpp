@@ -3,17 +3,22 @@
 class WSRegistry final
 {
   public:
-    struct WSEntry {
+    struct WSEntry
+    {
         const wchar_t* name;
         std::shared_ptr<WSWidget> (*create)();
     };
 
-    template <class Widget> static std::shared_ptr<WSWidget> Make() { return std::make_shared<Widget>(); }
+    template <class Widget> static std::shared_ptr<WSWidget> Make()
+    {
+        return std::make_shared<Widget>();
+    }
 
     // XML 加载和控件目录共用此表，新增控件只登记一次。
     static const std::vector<WSEntry>& Entries()
     {
         static const std::vector<WSEntry> entries{
+            {L"WSIcon", &Make<WSIcon>},
             // 数值与播放
             {L"WSSlider", &Make<WSSlider>},
             {L"WSRangeSlider", &Make<WSRangeSlider>},
@@ -81,6 +86,68 @@ class WSRegistry final
             {L"WSDirectoryPicker", &Make<WSDirectoryPicker>},
             {L"WSFileDrop", &Make<WSFileDrop>},
 
+            // 按钮与命令
+            {L"WSButton", &Make<WSButton>},
+            {L"WSIconButton", &Make<WSIconButton>},
+            {L"WSToggleButton", &Make<WSToggleButton>},
+            {L"WSSplitButton", &Make<WSSplitButton>},
+            {L"WSButtonGroup", &Make<WSButtonGroup>},
+            {L"WSMenuBar", &Make<WSMenuBar>},
+            {L"WSHyperlink", &Make<WSHyperlink>},
+            {L"WSRating", &Make<WSRating>},
+            {L"WSPopup", &Make<WSPopup>},
+            {L"WSMessageBox", &Make<WSMessageBox>},
+            {L"WSDialog", &Make<WSDialog>},
+            {L"WSPopover", &Make<WSPopover>},
+            {L"WSTeachingTip", &Make<WSTeachingTip>},
+
+            // 容器和状态
+            {L"WSBadge", &Make<WSBadge>},
+            {L"WSAvatar", &Make<WSAvatar>},
+            {L"WSCard", &Make<WSCard>},
+            {L"WSDivider", &Make<WSDivider>},
+            {L"WSExpander", &Make<WSExpander>},
+            {L"WSSkeleton", &Make<WSSkeleton>},
+            {L"WSFormItem", &Make<WSFormItem>},
+            {L"WSDrawer", &Make<WSDrawer>},
+            {L"WSInfoBar", &Make<WSInfoBar>},
+            {L"WSLoading", &Make<WSLoading>},
+            {L"WSToolTip", &Make<WSToolTip>},
+
+            // 输入与选择
+            {L"WSAutoComplete", &Make<WSAutoComplete>},
+            {L"WSTreeSelect", &Make<WSTreeSelect>},
+            {L"WSCascader", &Make<WSCascader>},
+            {L"WSMaskedEdit", &Make<WSMaskedEdit>},
+            {L"WSIPAddressEdit", &Make<WSIPAddressEdit>},
+            {L"WSHotkeyEdit", &Make<WSHotkeyEdit>},
+            {L"WSUnitEdit", &Make<WSUnitEdit>},
+            {L"WSCalendar", &Make<WSCalendar>},
+
+            // 表单
+            {L"WSForm", &Make<WSForm>},
+
+            // 数据视图
+            {L"WSTreeGrid", &Make<WSTreeGrid>},
+
+            // 停靠与节点
+            {L"WSDockManager", &Make<WSDockManager>},
+            {L"WSNodeEditor", &Make<WSNodeEditor>},
+
+            // 绝对定位画布
+            {L"WSCanvasEditor", &Make<WSCanvasEditor>},
+
+            // 文档与文件
+            {L"WSCodeEditor", &Make<WSCodeEditor>},
+            {L"WSDiffViewer", &Make<WSDiffViewer>},
+            {L"WSReportViewer", &Make<WSReportViewer>},
+            {L"WSFileExplorer", &Make<WSFileExplorer>},
+
+            // 计划与视野
+            {L"WSRuler", &Make<WSRuler>},
+            {L"WSMinimap", &Make<WSMinimap>},
+            {L"WSGanttChart", &Make<WSGanttChart>},
+
             // 图表
             {L"WSChart", &Make<WSChart>},
         };
@@ -90,10 +157,13 @@ class WSRegistry final
 
 const std::vector<std::wstring>& WSWidget::Tags()
 {
-    static const auto tags = [] {
+    static const auto tags = []
+    {
         std::vector<std::wstring> result;
         for (const auto& entry : WSRegistry::Entries())
+        {
             result.emplace_back(entry.name);
+        }
         return result;
     }();
     return tags;
@@ -101,9 +171,12 @@ const std::vector<std::wstring>& WSWidget::Tags()
 
 std::shared_ptr<WSWidget> WSWidget::Create(const std::wstring& type)
 {
-    for (const auto& entry : WSRegistry::Entries()) {
+    for (const auto& entry : WSRegistry::Entries())
+    {
         if (entry.name == type)
+        {
             return entry.create();
+        }
     }
     return {};
 }

@@ -11,7 +11,7 @@
 
 ## 外观
 
-`theme` 可选 `light`、`dark`、`business`、`office`，默认 light。密度 `density` 可选 `compact`、`normal`、`comfortable`。字号和行距独立于容器宽度。文本使用系统中文字体，数值编辑保留精度。可用状态同时用文字或图形区分。
+`theme` 可选 `light`、`dark`、`business`、`office`、`ide`、`minimal`，未指定时跟随全局主题。密度 `density` 可选 `compact`、`normal`、`comfortable`。字号和行距独立于容器宽度。文本使用系统中文字体，数值编辑保留精度。可用状态同时用文字或图形区分。
 
 ## 使用与编译
 
@@ -46,12 +46,12 @@ bin\WSGallery.exe
 
 ## WSGallery 导览
 
-「控件总览」的「C++ 事件」提供渲染器切换示例。左侧的「示例分类」展示总览和九组专题。「查找控件」支持输入中文名或 WS 类名，使用上下方向键选择结果，按回车或单击进入对应演示。右上角可在「交互示例」「XML 布局」「C++ 事件」之间切换。代码页的复制按钮只复制片段，代码区获得焦点后也可以按 Ctrl+C。回到交互页时保留原来的示例状态。
+「控件总览」的「C++ 事件」提供渲染器切换示例。左侧的「示例分类」展示总览和 16 组专题。「查找控件」支持输入中文名或 WS 类名，使用上下方向键选择结果，按回车或单击进入对应演示。右上角可在「交互示例」「XML 布局」「C++ 事件」之间切换。代码页的复制按钮只复制片段，代码区获得焦点后也可以按 Ctrl+C。回到交互页时保留原来的示例状态。
 
 | 页面 | 可以试的操作 |
 |---|---|
 | 控件总览 | 调节数据区间和颜色，切换面积、折线和柱状，拖动进度滑块同步更新数值和进度环 |
-| 图表与数据 | 切换七种图形，开关拖动，调整取样范围，点选数据和图例 |
+| 图表与数据 | 切换 15 种图形，开关拖动，调整取样范围，点选数据和图例 |
 | 工作区布局 | 在并排、页签、平铺、层叠之间切换，拖动分隔条，播放时间轴 |
 | 表格与列表 | 搜索和编辑资源，点击表头排序，查看自绘进度、状态及操作记录 |
 | 数值与颜色 | 控制图案范围、振幅、相位、线条数量及颜色，观察实时预览 |
@@ -60,6 +60,13 @@ bin\WSGallery.exe
 | 状态与反馈 | 调整任务进度、取消与重试、发送示例消息、标记通知已读 |
 | 图像与视口 | 缩放、平移、双击复位，比较多图联动和单独操作 |
 | 文件与目录 | 打开系统选择窗口，粘贴或拖入本地路径，在本次选择记录中查看和复制路径 |
+| 主题与按钮 | 选择五套主题，体验 Ctrl+J 与两个按钮共享命令，展开菜单、抽屉和提示 |
+| 表单与校验 | 校验格式、IP 地址和单位，使用自动补全、级联选择与日历 |
+| 数据模型 | 编辑单元格，反转数据顺序，按稳定标识保持选择 |
+| 停靠与节点 | 拖动标题进行停靠，连接节点，切换到画布页 |
+| 图标库 | 输入名称筛选图标，单击复制名称 |
+| 文档与文件 | 比较两个文本版本、撤销与重做，翻页查看报告 |
+| 计划与标尺 | 调整任务工期，在标尺或缩略图上移动视野 |
 
 每个分类的 XML 和 C++ 片段共用一组控件名。代码中的 `Get<T>` 是 [WSGalleryData.h](../examples/WSGallery/WSGalleryData.h) 的查找辅助方法。两个入口将 [Windows 宿主](../examples/WSGallery/WSMainWin32.cpp) 或 [Linux 场景](../examples/WSGallery/WSMainLinux.cpp) 的查找函数交给 `Bind`。接入现有应用时也可按下文「数据和事件」直接获取控件。
 
@@ -74,7 +81,7 @@ XML 标签区分大小写。单个节点上的 `name` 用于查找。列表用�
 | WSSlider | `min max value step precision ticks unit showvalue`，支持拖动、滚轮、方向键和直接输入 |
 | WSRangeSlider | `lower upper mingap`，端点不交叉，拖动选中区整体平移，Shift 配合方向键调上限 |
 | WSAdjustSlider | 默认为 -1 到 1，拖动结束发送增量并回中 |
-| WSSpinBox | 两侧按钮按步进增减，中间输入数值 |
+| WSSpinBox | `buttonlayout="sides"` 默认左右减加按钮，`buttonlayout="right"` 使用右侧上下箭头。支持直接输入、键盘和长按连续步进 |
 | WSTimeline | `interval` 毫秒，`items` 标记位置，播放、暂停、前后帧及数值跳转 |
 | WSMdiArea | `layout` 支持 tabs、tile、cascade、split，双击标题切换单页，`closable` 开启关闭按钮 |
 | WSTabBar | 共用文档的标签切换与关闭逻辑，子控件依次对应各标签 |
@@ -105,7 +112,30 @@ XML 标签区分大小写。单个节点上的 `name` 用于查找。列表用�
 | WSStatistic、WSGauge、WSProgressRing、WSSparkline | 数值、单位、量程、进度和逗号分隔的趋势数据 |
 | WSFilePicker、WSDirectoryPicker | `path` 指定起始目录，`extensions="jpg;jpeg;png"` 筛选文件。点击选择栏或调用 `Browse()` 打开独立窗口，`embedded="true"` 保留内嵌列表 |
 | WSFileDrop | 支持 Windows 文件拖放、X11 的本地 URI 列表和粘贴路径，控件不上传文件 |
-| WSChart | 平滑曲线 curve、折线 line、面积 area、柱状 bar、散点 scatter、饼图 pie、热力 heatmap |
+| WSChart | 平滑曲线 curve、折线 line、面积 area、柱状 bar、散点 scatter、饼图 pie、热力 heatmap、环形 donut、雷达 radar、水平条形 horizontal、误差棒 error、堆叠 stacked、箱线 box、极坐标 polar。直方图数据由 `Histogram` 生成 |
+| WSIcon | `icon` 指定名称，`size` 指定逻辑尺寸。用 `WSPainter::Icons()` 枚举内置图标 |
+| WSButton、WSIconButton、WSToggleButton | `text icon appearance checked`，外观可设为 `primary` 或 `danger`，切换按钮发出 `change` |
+| WSButtonGroup、WSSplitButton、WSMenuBar | `items` 指定选项，菜单的 `groups` 每组对应一个一级菜单。操作事件为 `command` |
+| WSHyperlink、WSRating | 链接由应用处理 `command`。评分的 `max` 范围为 1 至 10 |
+| WSPopup、WSPopover、WSTeachingTip | 用 `items title popupwidth` 设置窗口内的选项、标题和宽度 |
+| WSMessageBox、WSDialog | 窗口内模态选项面板，按 Esc 取消，按 Enter 选取当前项 |
+| WSBadge、WSAvatar、WSDivider | 徽标、文字头像、分隔线，`direction="vertical"` 使用竖线 |
+| WSCard、WSExpander、WSDrawer | 子控件按垂直顺序分配空间。`expanded` 设置展开状态，抽屉支持 `side`、`panelwidth` |
+| WSSkeleton、WSLoading、WSInfoBar、WSToolTip | 加载动画使用 `active`，信息条支持关闭，提示文字占据布局中的矩形 |
+| WSForm、WSFormItem | `Field` 注册输入框及可选校验器，`Validate` 触发 `submit` 或 `invalid`，`Errors` 返回各字段错误。表单行支持 `labelwidth required error` |
+| WSAutoComplete、WSTreeSelect、WSCascader | `items` 配置候选，层级用斜杠分隔，选中后从 `select` 事件获得完整值 |
+| WSMaskedEdit、WSIPAddressEdit、WSHotkeyEdit、WSUnitEdit | 格式的 `#` 与 `A` 分别代表数字、字母。IP 输入支持 IPv4，数值输入可添加 `unit` |
+| WSCalendar | 单日期选择，`text` 使用 YYYY-MM-DD。为完整月历保留九行高度 |
+| WSTreeGrid | 用 `WSTreeModel` 或首列深度前缀显示层级，模型重排时按记录标识恢复折叠、锁定和显隐 |
+| WSDockManager | `edges` 对应各子面板。拖动标题停靠，按 Shift 拖动可在容器中浮动。用 `SaveLayout` 和 `RestoreLayout` 保存及恢复布局 |
+| WSNodeEditor | `Add`、`Connect`、`Remove` 编辑节点和连线，`Nodes`、`Links` 读取当前图 |
+| WSCanvasEditor | 自由定位使用 `positions`，自动布局用 `layout` 选择 `horizontal`、`vertical` 或 `grid`，支持嵌套 |
+| WSCodeEditor | 多行输入、行号、基础 C++ 着色，双击选中整行。支持 `Find`、`Undo`、`Redo` 和 `readonly` |
+| WSDiffViewer | `Compare` 对照两段文本，上下键切换差异。对齐矩阵超过 200 万格时按行号比较 |
+| WSReportViewer | 用 `SetPages` 传入文本页，左右键翻页，滚轮浏览页内文字，Ctrl+C 复制当前页 |
+| WSFileExplorer | 常驻文件列表，复用文件选择器的 `Open`、过滤器和目录导航。设置 `defer="true"` 可推迟目录读取 |
+| WSGanttChart | `tasks` 每条记录依次为名称、起点、终点和 0 至 1 的进度。默认只读。启用 `editable` 后，拖动触发 `preview`，松开触发 `commit` |
+| WSRuler、WSMinimap | 标尺通过 `SetRange`、`SetMarker` 设置区间和游标。缩略图的 `SetViewport` 和 `moved` 使用 0 至 1 的相对位置与尺寸 |
 
 ## 数据和事件
 
@@ -124,17 +154,25 @@ auto range = host ? std::dynamic_pointer_cast<WSRangeSlider>(host->Widget()) : n
 ```
 
 ```cpp
-if (range) {
-    range->changed = [this](const WSChange& change) {
+if (range)
+{
+    range->changed = [this](const WSChange& change)
+    {
         if (change.action == L"preview")
+        {
             PreviewRange(change.lower, change.upper);
+        }
         else if (change.action == L"commit")
+        {
             ApplyRange(change.lower, change.upper);
+        }
     };
 }
 ```
 
-`PreviewRange` 与 `ApplyRange` 是示例里的应用成员函数。回调在界面线程执行，业务销毁时应解除自己持有的回调。单个控件的 `changed` 只保存最后一次赋值。
+`PreviewRange` 与 `ApplyRange` 是示例里的应用成员函数。回调在界面线程执行，业务销毁时应解除自己持有的回调。单个控件的 `changed` 只保存最后一次赋值。多个观察者通过 `Subscribe` 分别订阅，接收者应持有返回的 `WSConnection`。连接析构或调用 `Disconnect` 时会解除订阅。一般属性变更以 `property:属性名` 发送给订阅者。
+
+使用 `WSThemeManager::SetTheme`、`SetDensity` 和 `SetAccentColor` 更改当前界面线程的外观。控件上的局部主题或颜色优先。用 `WSProperty::Apply` 写入布尔、整数、浮点或宽字符串，`Read` 根据默认值类型读取。将同一个 `WSCommand` 交给按钮的 `BindCommand` 和 `WSShortcutManager::Bind`，可共享启用状态与执行函数。快捷键支持窗口范围，设置为 0 时供当前界面线程共享。
 
 | 事件 | 载荷 |
 | --- | --- |
@@ -179,6 +217,76 @@ if (range) {
 
 `WSGridEx::SetRows` 提供本地数据。大表使用 `VirtualRows(count, reader)`，控件只请求当前视口所需的行，虚拟模式的排序、筛选和编辑持久化由数据源处理。右击表头筛选，拖动列边界调整宽度，Shift 加滚轮横向切换列，Ctrl+C 复制选中行。单元格输入完成后按回车提交，Esc 取消。
 
+### 表格模型和批量编辑
+
+`WSTableModel::Reset` 接收带唯一标识的 `WSRecord`。先把模型交给 `WSSortFilterModel::Source`，再调用 `SetModel(proxy, selection)`。多个视图可以共用 `WSSelectionModel`。树数据由 `WSTreeModel` 维护连续的父子顺序，`AddChild` 添加子节点，`RemoveBranch` 删除整支。
+
+- `SetColumnDelegate` 配置整列，`SetRowDelegate` 覆盖属性表的值列。可选数字、复选、候选、颜色、日期、进度或只读类型。
+- `headers` 中相邻同名分组共用上层表头。`frozenrows` 固定顶部数据行，`frozen` 固定左侧列。列宽及冻结列可由 `SaveColumns` 和 `RestoreColumns` 保存、恢复。
+- `cellselection="true"` 开启拖动或按 Shift 选择矩形区域。Ctrl+C 复制制表符分隔的数据，Ctrl+V 需要允许编辑。粘贴先校验所有目标格。自定义模型要覆盖 `EditBatch` 才能整批写入多格。
+- `SelectRange` 使用当前显示顺序，从 0 开始计数。`MergeCells` 使用数据源行号，只合并同一行内的连续列，不能跨过冻结边界。模型刷新后需要重新指定合并范围。`GroupTotals` 遍历当前筛选后的各行，按指定列分组求和。
+
+### 图表数据与导出
+
+`Append` 可限制单条序列的点数。`stacked` 按相同 X 值分别累计正负数。`box` 按 X 分组，显示四分位区间、中位数和极值。`polar` 用 X 表示角度、Y 表示半径，零度朝右。`error` 使用点的 `value` 作为上下误差。`Histogram` 接收样本和分箱数量，返回柱状序列。
+
+`ExportSvg` 返回 UTF-8 字符串，`ExportPng` 和 `ExportPdf` 返回字节数组，保存位置由应用选择。两种二进制导出需要编入 Skia。导出失败时返回空结果。宽高范围为 80 至 32768，PNG 另有 33554432 像素的上限。
+
+### 控件检查器
+
+配置时设置 `NIM_ENABLE_INSPECTOR=ON`。F12 打开检查器，点击拾取控件，按住 Ctrl 可继续操作。面板展示当前绘制的 WS 控件、矩形、缩放、事件和绘制耗时，可临时更改密度与强调色。层级按可见矩形和绘制顺序推断，重叠时以实际布局为准。Esc 退出。开发控件时，纯绘制更新可调用 `InvalidatePaint`，子控件位置变化使用 `InvalidateArrange`，需要重新测量时使用 `InvalidateMeasure`。
+
+### 数值微调与颜色
+
+`WSSpinBox` 未指定 `buttonlayout` 时，左边为减号，右边为加号。选择 `right` 后，输入框右侧显示上、下两个箭头。两种布局共享 `min`、`max`、`step`、`precision`、`unit` 和 `commit` 事件。在 WSGallery 的「数值与颜色」页可切换两种布局。
+
+```xml
+<WSSpinBox name="weight" min="1" max="64" step="1" value="2" buttonlayout="right" />
+```
+
+在 WSDesigner 中选中画布上的 `WSSpinBox`，在右侧「按钮布局」下拉框选择「左右减加按钮」或「右侧上下箭头」。这个属性只作用于选中的控件，保存的 XML 使用 `sides` 或 `right`。
+
+切换布局会保留当前值及编辑中的文本。直接调用 `SetButtonLayout`，或通过 `Set(L"buttonlayout", L"right")` 设置。读取布局使用 `GetButtonLayout()`。
+
+```cpp
+using Layout = WSSpinBox::ButtonLayout;
+spin->SetButtonLayout(Layout::Right);
+spin->SetButtonLayout(Layout::Sides);
+```
+
+`WSItemDelegate::Kind::Number` 默认是普通数值格。当 `step` 大于 0 时，表格允许在右侧用箭头增减。可分别设置 `minimum`、`maximum`、`initial` 和 `integral`。设计器为线宽和列宽配置了整数步长 1，视野比例等小数使用 0.01。图表线宽使用 `linewidth`，图标线宽使用 `weight`，图标的 0 表示自动选择线宽。
+
+`Kind::Color` 用于单色，`Kind::ColorList` 用于以 `|` 分隔的颜色列表。单击色块或右侧箭头，可在弹层中选择预设颜色、调节色相、饱和度、明度和透明度，或输入 `#RRGGBB`、`#AARRGGBB`。点击确定或按 Enter 提交，按 Esc 或点击外部放弃修改。颜色列表可逐项添加、切换和移除。在设计器中单击色值文字也能直接输入。
+
+### 布局与窗口
+
+打开 [workspace.xml](../examples/WSDesigner/layouts/workspace.xml) 可以看到一个有工具栏、侧边栏、指标网格、表格和底栏的完整窗口。改变窗口大小时，工具栏和侧边栏保留指定尺寸，内容区分配剩余空间。用「整页」修改根布局与导出窗口的逻辑宽高。设计画布的实际可用区域跟随设计器窗口。
+
+- **排列整页**。点「整页」后选择「横向」「纵向」或「网格」。设计器为新整页布局生成 `Window` 和根 `WSCanvasEditor`。右侧可以修改间距、内边距和网格列数。
+- **组合现有控件**。在画布空白处拖动框选，或按 Ctrl 逐个点选同一容器中的控件，再点排列方式。Ctrl+A 选中当前层全部对象。选中已有布局后可切换排列方向。
+- **嵌套与排序**。从左侧拖入布局，再把新控件或已有控件拖入容器。「前移」「后移」调整同级顺序。选中对象树中的布局，点「解除布局」可保留子控件并移除分组。解除整页布局恢复自由定位。
+- **固定尺寸与伸缩**。在横向或纵向容器中，选中子控件修改「布局尺寸」。填 `80` 表示固定 80 个逻辑像素，填 `*` 表示分配一份剩余空间，`2*` 表示两份。也可在父容器的「尺寸与权重」中批量填写 `48|*|2*`。空间不足时优先缩减弹性项。
+- **自由定位**。没有设置 `layout` 或设置为 `free` 时，`positions` 按子控件顺序保存位置和尺寸。自动布局由容器实际尺寸计算位置，导出时省略固定坐标。
+
+| 属性 | 用法 |
+| --- | --- |
+| `layout` | `free`、`horizontal`、`vertical`、`grid` |
+| `gap`、`inset` | 自动布局的相邻间距与四边内边距，单位为逻辑像素 |
+| `tracks` | 横向布局分配宽度，纵向布局分配高度，缺省为等份 |
+| `columns` | 网格列数，默认 2，按行从左向右排列 |
+
+### 布局设计器
+
+构建 `WSDesigner`，点击「打开文件」选择 UTF-8 XML，或把文件拖到设计画布。程序可接收一个 XML 文件路径作为启动参数。仓库提供[任务面板示例](../examples/WSDesigner/layouts/dashboard.xml)。
+
+1. 搜索中文名或类名，按住左键从控件库拖到画布。单击只选中候选，拖出画布松开会取消。拖到容器内可添加子控件。
+2. 选中控件后在右侧编辑属性，按回车确认。双击画布上的标题、表头或单元格可直接编辑。拖动右下角调整大小，移动及缩放时按 Shift 可临时取消 8 像素吸附。
+3. 选中表格后可用上方工具栏增删行列。单击某列后，「当前列名」「当前列宽」只修改这列。「列名」「列宽」可用 `|` 批量设置。删除列会一起移除该列对应的数据，撤销可以恢复。
+4. 「预览」将输入交给控件，返回设计模式后恢复设计值。「XML」可编辑当前布局。「导入 XML」提供空白编辑区，粘贴后点击「应用 XML」。错误会保留原有画布，可以修正后重试或放弃修改。
+5. 「另存为」把布局写入 UTF-8 BOM 文件。「复制 XML」复制当前画布或 XML 编辑内容。
+
+支持 `WSCanvasEditor`、单独的 WS 控件、带单个根布局的 `Window` 和嵌套控件。导入已有的 `HBox`、`VBox`、`Box`、`TabBox` 时使用简化预览，复杂样式请在宿主中核对。设计器新建布局通过 `WSCanvasEditor` 保存定位或排列规则，保留已有的窗口属性。外部样式、应用事件绑定和自定义标签需要在应用内处理。打开文件上限为 4 MiB，最多 2048 个对象。
+
 ### 当前范围
 
 - 渲染视口的 `window` 是所在窗口的 HWND 或 XCB 窗口号。控件只接收通用画布和输入事件。
@@ -188,4 +296,4 @@ if (range) {
 
 ## 编码与排版
 
-从项目根目录执行 `cmake -P cmake/FormatWS.cmake`。需要能找到 clang-format，或通过 `-DWS_FORMATTER=...` 指定路径。脚本只整理 WS 控件、平台适配和示例，采用仓库的 `.clang-format`。缩进 4 个空格，建议每行最多 112 列。一个函数只处理一个意图。输入回调按键盘、鼠标、提交与取消分别组织。对坐标换算、对象生命周期和非显然的规则写简短中文注释。
+从项目根目录执行 `cmake -P cmake/FormatWS.cmake`。需要能找到 clang-format 15 或更高版本，或通过 `-DWS_FORMATTER=...` 指定路径。脚本只整理 WS 控件、平台适配和示例，采用仓库的 `.clang-format`。所有项目新增和修改的 C++ 代码采用 Allman 风格，函数、类型、Lambda 和控制语句的左花括号单独占一行，与右花括号对齐。条件和循环体即使只有一行也要使用完整花括号。缩进 4 个空格，建议每行最多 112 列。一个函数只处理一个意图。输入回调按键盘、鼠标、提交与取消分别组织。对坐标换算、对象生命周期和非显然的规则写简短中文注释。

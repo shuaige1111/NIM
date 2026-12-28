@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<WSCanvasEditor positions="24,384,744,244;24,24,172,36;456,24,184,36;652,24,116,36;24,84,500,232;544,82,224,158;544,250,224,62;24,328,500,40;544,328,224,40">
+  <WSGridEx name="records" items="任务名称|负责人|优先级|进度|状态" widths="224|128|120|112|158"
+            rows="图标库整理|设计组|常规|100%|已完成;移动端适配|研发一组|高|86%|联调中;交互细节评审|设计组|常规|75%|评审中;组件文档|文档组|常规|68%|编写中;输入体验优化|研发二组|高|51%|进行中;主题配色|设计组|常规|45%|进行中;发布说明|文档组|常规|24%|编写中"
+            editable="true" cellselection="true" frozen="1" frame="true" />
+  <WSBreadcrumb name="section" items="工作台|项目进度" index="1" />
+  <WSSearchBox name="search" placeholder="筛选任务" />
+  <WSButton name="create" icon="plus" text="新建任务" appearance="primary" />
+  <WSChart name="activity" types="area|curve" names="已完成|新增任务" data="8,14,11,18,16,24,23,28,27,36,30,35,38,45;4,7,8,6,9,14,9,15,12,17,11,14,18,16" accent="#425FD4" />
+  <WSProgressRing name="progress" value="76" accent="#119787" />
+  <WSStatistic name="count" text="本月已完成" value="128" unit=" 项" />
+  <WSRangeSlider name="period" min="1" max="30" lower="3" upper="23" />
+  <WSSegmented name="scope" items="本周|本月|本季" index="1" />
+</WSCanvasEditor>

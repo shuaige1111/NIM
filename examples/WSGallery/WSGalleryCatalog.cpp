@@ -4,7 +4,8 @@
 // 目录由示例维护，控件库只负责命令筛选、键盘移动以及返回原始序号。
 void WSGalleryData::BindCatalog()
 {
-    struct WSItem {
+    struct WSItem
+    {
         const wchar_t* label;
         WSPage page;
     };
@@ -59,15 +60,63 @@ void WSGalleryData::BindCatalog()
         {L"WSFilePicker  文件选择", Files},
         {L"WSDirectoryPicker  目录选择 文件夹", Files},
         {L"WSFileDrop  文件拖放", Files},
+        {L"WSButton 按钮", Styles},
+        {L"WSIconButton 图标按钮", Styles},
+        {L"WSSplitButton 分裂按钮", Styles},
+        {L"WSToggleButton 切换按钮", Styles},
+        {L"WSButtonGroup 按钮组", Styles},
+        {L"WSMenuBar 菜单栏", Styles},
+        {L"WSHyperlink 超链接", Styles},
+        {L"WSBadge 徽标", Styles},
+        {L"WSAvatar 头像", Styles},
+        {L"WSCard 卡片", Styles},
+        {L"WSDivider 分隔线", Styles},
+        {L"WSExpander 展开", Styles},
+        {L"WSSkeleton 骨架", Styles},
+        {L"WSRating 评分", Styles},
+        {L"WSPopup 弹层", Styles},
+        {L"WSMessageBox 确认框", Styles},
+        {L"WSDialog 对话框", Styles},
+        {L"WSPopover 气泡", Styles},
+        {L"WSTeachingTip 引导", Styles},
+        {L"WSLoading 加载", Styles},
+        {L"WSDrawer 抽屉", Styles},
+        {L"WSInfoBar 提示条", Styles},
+        {L"WSToolTip 提示", Styles},
+        {L"WSForm 表单", Forms},
+        {L"WSFormItem 表单行", Forms},
+        {L"WSAutoComplete 自动补全", Forms},
+        {L"WSCascader 级联", Forms},
+        {L"WSTreeSelect 树形选择", Forms},
+        {L"WSMaskedEdit 格式输入", Forms},
+        {L"WSUnitEdit 单位", Forms},
+        {L"WSHotkeyEdit 快捷键", Forms},
+        {L"WSIPAddressEdit 地址", Forms},
+        {L"WSCalendar 日历", Forms},
+        {L"WSTreeGrid 树表", Models},
+        {L"WSNodeEditor 节点编辑", Nodes},
+        {L"WSDockManager 停靠", Nodes},
+        {L"WSCanvasEditor 画布", Nodes},
+        {L"WSIcon 矢量图标", Icons},
+        {L"WSCodeEditor 代码编辑", Documents},
+        {L"WSDiffViewer 文本比较", Documents},
+        {L"WSReportViewer 分页报告", Documents},
+        {L"WSFileExplorer 文件浏览器", Documents},
+        {L"WSGanttChart 甘特图 任务", Schedule},
+        {L"WSMinimap 缩略图 视野", Schedule},
+        {L"WSRuler 标尺", Schedule},
     };
 
     auto catalog = Get<WSMdiArea>(L"catalog");
     auto selector = Get<WSSegmented>(L"catalogMode");
     auto lookup = Get<WSCommandPalette>(L"lookup");
     std::wstring names;
-    for (const auto& entry : controls) {
+    for (const auto& entry : controls)
+    {
         if (!names.empty())
+        {
             names += L'|';
+        }
         names += entry.label;
     }
     lookup->Set(L"items", names);
@@ -76,28 +125,37 @@ void WSGalleryData::BindCatalog()
     lookup->theme.font = 12;
     lookup->theme.row = 34;
     selector->theme.font = 13;
-    selector->changed = [this](const WSChange& e) {
+    selector->changed = [this](const WSChange& e)
+    {
         Get<WSMdiArea>(L"catalog")->Reopen(e.index);
         Get(L"rail")->Refresh();
         Notify(e.index ? L"输入控件名，用方向键选择，按回车打开示例" : L"选择分类或切换到查找控件");
     };
-    catalog->changed = [this](const WSChange& e) {
-        if (e.action == L"select") {
+    catalog->changed = [this](const WSChange& e)
+    {
+        if (e.action == L"select")
+        {
             Get(L"catalogMode")->selected = e.index;
             Get(L"catalogMode")->Refresh();
             Get(L"rail")->Refresh();
         }
     };
-    Get<WSRenderView>(L"rail")->render = [this](NimCanvas& p, NimRect r) {
+    Get<WSRenderView>(L"rail")->render = [this](NimCanvas& p, NimRect r)
+    {
         WSGalleryArtwork::Rail(p, r, Get(L"catalogMode")->selected == 1);
     };
-    lookup->changed = [this](const WSChange& e) {
+    lookup->changed = [this](const WSChange& e)
+    {
         if (e.action != L"command" || e.index < 0 || e.index >= int(std::size(controls)))
+        {
             return;
+        }
         const auto& item = controls[e.index];
         Show(item.page);
         if (Get(L"viewMode")->selected != 0)
+        {
             SetMode(0);
+        }
         Notify(std::wstring(item.label) + L"    /    " + Get(L"navigation")->items[item.page]);
     };
 }

@@ -18,14 +18,20 @@
 #define WS_UI_API
 #endif
 
-struct WSTheme {
+class WSConnection;
+class WSCommand;
+
+struct WSTheme
+{
     uint32_t panel = 0xfff9fbfc, surface = 0xffffffff, line = 0xffced9df;
     uint32_t ink = 0xff1b333f, muted = 0xff576f79, accent = 0xff087d85;
     uint32_t tint = 0xffd8f0ef, error = 0xffba3444, warning = 0xff996015;
     int row = 30, font = 13, gap = 6;
+    int radius = 6, animation = 150;
 };
 
-struct WSInput {
+struct WSInput
+{
     enum class Type
     {
         Press,
@@ -58,17 +64,23 @@ struct WSInput {
         Space,
         SelectAll,
         Copy,
-        Paste
+        Paste,
+        Undo,
+        Redo
     };
     Type type;
     int x = 0, y = 0, delta = 0;
     Key key = Key::None;
     std::wstring text;
     bool shift = false, ctrl = false;
-    bool Click() const { return type == Type::Press || type == Type::Double; }
+    bool Click() const
+    {
+        return type == Type::Press || type == Type::Double;
+    }
 };
 
-struct WSChange {
+struct WSChange
+{
     std::wstring action;
     int index = -1, column = -1;
     std::wstring value;
@@ -86,15 +98,54 @@ class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
     void Configure(WSProps properties);
     void Set(const std::wstring& key, const std::wstring& value);
     std::wstring Get(const std::wstring& key, const std::wstring& fallback = {}) const;
-    const WSProps& Properties() const { return props_; }
+    const WSProps& Properties() const
+    {
+        return props_;
+    }
     virtual void Arrange(NimRect bounds, size_t children);
-    virtual NimRect Slot(size_t) const { return bounds_; }
+    virtual NimRect Slot(size_t) const
+    {
+        return bounds_;
+    }
     void Paint(NimCanvas& canvas, bool hot, bool focused, bool enabled);
     bool Input(WSInput event);
-    virtual bool Tick(WSClock::time_point) { return false; }
-    virtual bool Animated() const { return false; }
-    virtual bool AcceptsText() const { return false; }
+    virtual bool Tick(WSClock::time_point)
+    {
+        return false;
+    }
+    virtual bool Animated() const
+    {
+        return false;
+    }
+    virtual bool AcceptsText() const
+    {
+        return false;
+    }
+    bool AcceptsFiles() const
+    {
+        return tag == L"WSFileDrop" || Flag(L"acceptfiles");
+    }
+    virtual bool CanPaste() const
+    {
+        return AcceptsText();
+    }
+    using WSListener = std::function<void(const WSChange&)>;
+    WSConnection Subscribe(WSListener listener);
+    void BindCommand(const std::shared_ptr<WSCommand>& command);
+    std::shared_ptr<WSCommand> Command() const
+    {
+        return command_;
+    }
+    NimRect Bounds() const
+    {
+        return bounds_;
+    }
     void Refresh();
+    void InvalidatePaint(NimRect rect);
+    void InvalidateArrange();
+    void InvalidateMeasure();
+    std::function<void(NimRect)> repaint;
+    std::function<void()> arrange;
     std::function<void(const WSChange&)> changed;
     std::function<void()> invalidate;
     std::function<void(const std::wstring&)> copy;
@@ -107,12 +158,32 @@ class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
     double scale = 1;
 
   protected:
-    explicit WSWidget(std::wstring type) : tag(std::move(type)) {}
+    explicit WSWidget(std::wstring type) : tag(std::move(type))
+    {
+    }
     using WSType = WSInput::Type;
     using WSKey = WSInput::Key;
-    virtual void Load() {}
+    virtual void Load()
+    {
+    }
+    virtual bool UpdateProperty(const std::wstring&, const std::wstring&)
+    {
+        return false;
+    }
+    void Publish(const WSChange& change);
+    size_t PendingCount() const
+    {
+        return pending_.size();
+    }
+    void DiscardPending(size_t count)
+    {
+        pending_.resize(count);
+    }
     virtual void Draw(NimCanvas& canvas) = 0;
-    virtual bool Handle(const WSInput&) { return false; }
+    virtual bool Handle(const WSInput&)
+    {
+        return false;
+    }
     double Number(const std::wstring& key, double fallback = 0) const;
     int Integer(const std::wstring& key, int fallback = 0) const;
     bool Flag(const std::wstring& key, bool fallback = false) const;
@@ -132,10 +203,16 @@ class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
     void Rule(NimCanvas& p, NimRect r, double fraction, uint32_t color) const;
     NimRect bounds_;
     int mouseX_ = -1, mouseY_ = -1;
+    size_t childCount_ = 0;
     bool hot_ = false, focused_ = false, enabled_ = true;
     WSProps props_;
 
   private:
+    friend class WSThemeManager;
+    bool tracked_ = false;
+    size_t serial_ = 0;
+    std::map<size_t, WSListener> listeners_;
+    std::shared_ptr<WSCommand> command_;
     void Appearance();
     std::vector<WSChange> pending_;
 };

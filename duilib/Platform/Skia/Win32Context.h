@@ -10,7 +10,10 @@ class WSWinSkiaContext final : public ui::RenderContext_GdiPlus
     HBITMAP DetachBitmap() override;
     std::unique_ptr<ui::IRenderContext> Clone() override;
     WSSkiaCanvas* Begin(float scale = 1);
-    bool Ready() const { return attached_; }
+    bool Ready() const
+    {
+        return attached_;
+    }
 
     using ui::RenderContext_GdiPlus::DrawColor;
     void DrawColor(const ui::UiRect& rect, DWORD color, BYTE alpha) override;

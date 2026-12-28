@@ -4,16 +4,35 @@
 class WS_UI_API WSNumeric : public WSWidget
 {
   public:
-    double Value() const { return low_; }
-    double Upper() const { return high_; }
+    double Value() const
+    {
+        return low_;
+    }
+    void SetValue(double value)
+    {
+        SetRange(value, Upper());
+    }
+    double Upper() const
+    {
+        return high_;
+    }
     void SetRange(double lower, double upper);
-    bool Animated() const override { return playing_; }
+    bool Animated() const override
+    {
+        return playing_;
+    }
     bool Tick(WSClock::time_point now) override;
-    bool AcceptsText() const override { return edit_ >= 0; }
+    bool AcceptsText() const override
+    {
+        return edit_ >= 0;
+    }
 
   protected:
-    explicit WSNumeric(const std::wstring& type) : WSWidget(type) {}
+    explicit WSNumeric(const std::wstring& type) : WSWidget(type)
+    {
+    }
     void Load() override;
+    bool UpdateProperty(const std::wstring& key, const std::wstring&) override;
     void Draw(NimCanvas& p) override;
     bool Handle(const WSInput& e) override;
     bool EditKey(const WSInput& e);
@@ -21,10 +40,19 @@ class WS_UI_API WSNumeric : public WSWidget
     bool UpdateDrag(const WSInput& e);
 
   private:
-    bool Range() const { return tag == L"WSRangeSlider"; }
-    bool Spin() const { return tag == L"WSSpinBox"; }
-    bool Time() const { return tag == L"WSTimeline"; }
-    bool Relative() const { return tag == L"WSAdjustSlider"; }
+    friend class WSSpinBox;
+    bool Range() const
+    {
+        return tag == L"WSRangeSlider";
+    }
+    bool Time() const
+    {
+        return tag == L"WSTimeline";
+    }
+    bool Relative() const
+    {
+        return tag == L"WSAdjustSlider";
+    }
     void Commit(int part, double value);
     int FieldWidth() const;
     NimRect Track() const;
@@ -42,29 +70,65 @@ class WS_UI_API WSNumeric : public WSWidget
 class WS_UI_API WSSlider final : public WSNumeric
 {
   public:
-    WSSlider() : WSNumeric(L"WSSlider") {}
+    WSSlider() : WSNumeric(L"WSSlider")
+    {
+    }
 };
 
 class WS_UI_API WSRangeSlider final : public WSNumeric
 {
   public:
-    WSRangeSlider() : WSNumeric(L"WSRangeSlider") {}
+    WSRangeSlider() : WSNumeric(L"WSRangeSlider")
+    {
+    }
 };
 
 class WS_UI_API WSAdjustSlider final : public WSNumeric
 {
   public:
-    WSAdjustSlider() : WSNumeric(L"WSAdjustSlider") {}
+    WSAdjustSlider() : WSNumeric(L"WSAdjustSlider")
+    {
+    }
 };
 
 class WS_UI_API WSSpinBox final : public WSNumeric
 {
   public:
-    WSSpinBox() : WSNumeric(L"WSSpinBox") {}
+    enum class ButtonLayout
+    {
+        Sides,
+        Right
+    };
+
+    WSSpinBox();
+    void SetButtonLayout(ButtonLayout layout);
+    ButtonLayout GetButtonLayout() const
+    {
+        return layout_;
+    }
+    bool Animated() const override
+    {
+        return repeat_ != 0;
+    }
+    bool Tick(WSClock::time_point now) override;
+
+  private:
+    void Load() override;
+    bool UpdateProperty(const std::wstring& key, const std::wstring& value) override;
+    void Draw(NimCanvas& p) override;
+    bool Handle(const WSInput& event) override;
+    int SpinHit(int x, int y) const;
+    void StepSpin(int direction);
+    ButtonLayout layout_ = ButtonLayout::Sides;
+    int repeat_ = 0;
+    bool replaceText_ = false;
+    size_t caret_ = 0;
 };
 
 class WS_UI_API WSTimeline final : public WSNumeric
 {
   public:
-    WSTimeline() : WSNumeric(L"WSTimeline") {}
+    WSTimeline() : WSNumeric(L"WSTimeline")
+    {
+    }
 };

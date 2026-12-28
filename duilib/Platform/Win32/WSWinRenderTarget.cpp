@@ -8,10 +8,14 @@ std::unique_ptr<ui::IRenderContext> WSWinRenderFactory::Create(WSRenderer::Backe
 {
 #ifdef NIM_WITH_SKIA
     if (backend == WSRenderer::Backend::Skia)
+    {
         return std::make_unique<WSWinSkiaContext>();
+    }
 #endif
     if (backend == WSRenderer::Backend::GdiPlus)
+    {
         return std::make_unique<ui::RenderContext_GdiPlus>();
+    }
     return {};
 }
 
@@ -35,17 +39,24 @@ bool WSWinRenderTarget::PrepareRenderer(WSRenderer::Backend backend)
 {
     candidate_ = WSWinRenderFactory::Create(backend);
     if (!candidate_ || !candidate_->GetDC())
+    {
         return false;
+    }
     auto* previous = window_.GetRenderContext();
     const int width = previous ? previous->GetWidth() : 0;
     const int height = previous ? previous->GetHeight() : 0;
-    if (width > 0 && height > 0) {
+    if (width > 0 && height > 0)
+    {
         if (!candidate_->Resize(width, height) || !candidate_->GetBits())
+        {
             return false;
+        }
         candidate_->SetRenderTransparent(previous->IsRenderTransparent());
 #ifdef NIM_WITH_SKIA
         if (auto* skia = dynamic_cast<WSWinSkiaContext*>(candidate_.get()))
+        {
             return skia->Ready();
+        }
 #endif
     }
     return true;
@@ -53,7 +64,8 @@ bool WSWinRenderTarget::PrepareRenderer(WSRenderer::Backend backend)
 
 void WSWinRenderTarget::FinishRenderer(bool accept) noexcept
 {
-    if (!accept) {
+    if (!accept)
+    {
         candidate_.reset();
         return;
     }
@@ -76,9 +88,12 @@ ui::Control* CALLBACK WSWinRenderTarget::ResetCache(ui::Control* control, LPVOID
 void WSWinRenderTarget::Apply(std::unique_ptr<ui::IRenderContext>& context)
 {
     if (!pending_)
+    {
         return;
+    }
     context = std::move(pending_);
-    if (auto* root = window_.GetRoot()) {
+    if (auto* root = window_.GetRoot())
+    {
         root->FindControl(&ResetCache, nullptr, UIFIND_ALL);
         root->Arrange();
     }

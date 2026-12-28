@@ -2,12 +2,25 @@
 #include <cstdint>
 #include <string>
 
-struct NimRect {
+struct NimRect
+{
     int x{}, y{}, w{}, h{};
-    int Right() const { return x + w; }
-    int Bottom() const { return y + h; }
-    bool Has(int px, int py) const { return px >= x && px < Right() && py >= y && py < Bottom(); }
-    NimRect Inset(int dx, int dy) const { return {x + dx, y + dy, w - 2 * dx, h - 2 * dy}; }
+    int Right() const
+    {
+        return x + w;
+    }
+    int Bottom() const
+    {
+        return y + h;
+    }
+    bool Has(int px, int py) const
+    {
+        return px >= x && px < Right() && py >= y && py < Bottom();
+    }
+    NimRect Inset(int dx, int dy) const
+    {
+        return {x + dx, y + dy, w - 2 * dx, h - 2 * dy};
+    }
 };
 
 class NimCanvas
@@ -27,7 +40,9 @@ class NimCanvas
     void Stroke(NimRect r, uint32_t color)
     {
         if (r.w <= 0 || r.h <= 0)
+        {
             return;
+        }
         Fill({r.x, r.y, r.w, 1}, color);
         Fill({r.x, r.Bottom() - 1, r.w, 1}, color);
         Fill({r.x, r.y, 1, r.h}, color);

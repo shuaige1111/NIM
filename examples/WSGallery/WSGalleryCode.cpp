@@ -5,7 +5,8 @@
 // 每组片段使用相同的控件名，方便先复制布局再接上对应事件。
 std::wstring WSGalleryData::Example() const
 {
-    struct WSExample {
+    struct WSExample
+    {
         const wchar_t* xml;
         const wchar_t* cpp;
     };
@@ -24,7 +25,8 @@ std::wstring WSGalleryData::Example() const
 using Backend = WSRenderer::Backend;
 auto selector = Get<WSSegmented>(L"renderer");
 selector->selected = WSRenderer::Current() == Backend::Skia ? 0 : 1;
-selector->changed = [this](const WSChange& e) {
+selector->changed = [this](const WSChange& e)
+{
     WSRenderer::SetBackend(e.index == 0 ? Backend::Skia : Backend::Native);
     auto control = Get<WSSegmented>(L"renderer");
     control->selected = WSRenderer::Current() == Backend::Skia ? 0 : 1;
@@ -35,7 +37,8 @@ auto chart = Get<WSChart>(L"trend");
 auto range = Get<WSRangeSlider>(L"range");
 
 // 拖动过程中实时更新横轴，纵轴保持不变。
-range->changed = [chart](const WSChange& e) {
+range->changed = [chart](const WSChange& e)
+{
     chart->SetView({e.lower, e.upper, 0, 14});
 };)cpp"
         },
@@ -52,7 +55,8 @@ range->changed = [chart](const WSChange& e) {
 auto drag = Get<WSSwitch>(L"drag");
 
 // 控制平移和 Shift 框选，不影响点选与滚轮缩放。
-drag->changed = [plot](const WSChange& e) {
+drag->changed = [plot](const WSChange& e)
+{
     plot->SetDragEnabled(e.index != 0);
 };)cpp"
         },
@@ -70,7 +74,8 @@ drag->changed = [plot](const WSChange& e) {
 auto command = Get<WSSegmented>(L"switchDoc");
 
 // 已经关闭的文档会重新打开，其他文档保留原来的状态。
-command->changed = [workspace](const WSChange& e) {
+command->changed = [workspace](const WSChange& e)
+{
     workspace->Reopen(e.index);
 };)cpp"
         },
@@ -86,7 +91,8 @@ command->changed = [workspace](const WSChange& e) {
 auto query = Get<WSSearchBox>(L"query");
 
 // 输入和清空都立刻生效，过滤不会改写原始行。
-query->changed = [table](const WSChange& e) {
+query->changed = [table](const WSChange& e)
+{
     table->Filter(e.value);
 };)cpp"
         },
@@ -94,19 +100,26 @@ query->changed = [table](const WSChange& e) {
         {
             LR"xml(<VBox childmargin="12">
   <WSRenderView name="preview" />
+  <WSSpinBox name="lines" value="14" buttonlayout="right" height="36" />
   <WSColorPicker name="color" height="120"
                  colors="#4359D3|#12B4A8|#F4B945" />
 </VBox>)xml",
-            LR"cpp(auto picker = Get<WSColorPicker>(L"color");
+            LR"cpp(auto lines = Get<WSSpinBox>(L"lines");
+lines->SetButtonLayout(WSSpinBox::ButtonLayout::Right);
+auto picker = Get<WSColorPicker>(L"color");
 auto preview = Get<WSRenderView>(L"preview");
 
-preview->render = [picker](NimCanvas& canvas, NimRect area) {
+preview->render = [picker](NimCanvas& canvas, NimRect area)
+{
     canvas.Fill(area, picker->Value());
 };
 std::weak_ptr<WSRenderView> target = preview;
-picker->changed = [target](const WSChange&) {
+picker->changed = [target](const WSChange&)
+{
     if (auto view = target.lock())
+    {
         view->Refresh();
+    }
 };)cpp"
         },
         // 输入与选择
@@ -121,9 +134,12 @@ picker->changed = [target](const WSChange&) {
 auto period = Get<WSClearEdit>(L"period");
 
 // 第一次单击只是预览，选完起止日期以后再回填。
-date->changed = [period](const WSChange& e) {
+date->changed = [period](const WSChange& e)
+{
     if (e.action == L"commit")
+    {
         period->Set(L"text", e.value);
+    }
 };)cpp"
         },
         // 导航与命令
@@ -137,9 +153,12 @@ date->changed = [period](const WSChange& e) {
             LR"cpp(auto tabs = Get<WSTabBar>(L"tabs");
 auto toolbar = Get<WSFloatingToolbar>(L"toolbar");
 
-toolbar->changed = [tabs](const WSChange& e) {
+toolbar->changed = [tabs](const WSChange& e)
+{
     if (e.action == L"command")
+    {
         tabs->Reopen(e.index);
+    }
 };)cpp"
         },
         // 状态与反馈
@@ -153,7 +172,8 @@ toolbar->changed = [tabs](const WSChange& e) {
 auto slider = Get<WSSlider>(L"progress");
 
 // 此处滑块步长为 1，事件值是当前进度的整数字符串。
-slider->changed = [ring](const WSChange& e) {
+slider->changed = [ring](const WSChange& e)
+{
     ring->Set(L"value", e.value);
 };)cpp"
         },
@@ -169,10 +189,10 @@ slider->changed = [ring](const WSChange& e) {
 auto linked = Get<WSSwitch>(L"linked");
 
 // 实际项目中替换为解码后的预乘 BGRA 像素。
-WSViewer::WSImage image{2, 2, {0xff4257cf, 0xff10adab,
-                                0xfff2b850, 0xffe15b73}, L"色样"};
+WSViewer::WSImage image{2, 2, {0xff4257cf, 0xff10adab, 0xfff2b850, 0xffe15b73}, L"色样"};
 photos->Images({image, image});
-linked->changed = [photos](const WSChange& e) {
+linked->changed = [photos](const WSChange& e)
+{
     photos->Set(L"linked", e.value);
 };)cpp"
         },
@@ -188,9 +208,12 @@ linked->changed = [photos](const WSChange& e) {
             LR"cpp(auto path = Get<WSClearEdit>(L"path");
 
 // 用户确认后才更新结果。取消选择时保留原来的路径。
-auto accept = [path](const WSChange& e) {
+auto accept = [path](const WSChange& e)
+{
     if (e.action == L"pick")
+    {
         path->Set(L"text", e.value);
+    }
 };
 Get<WSFilePicker>(L"file")->changed = accept;
 Get<WSDirectoryPicker>(L"folder")->changed = accept;
@@ -199,9 +222,89 @@ Get<WSFileDrop>(L"drop")->changed = accept;
 // 其他按钮的事件也可以调用文件选择窗口。
 // Get<WSFilePicker>(L"file")->Browse();)cpp"
         },
+        {
+            LR"xml(<WSButton name="apply" icon="check" text="应用"
+          appearance="primary" height="38" />)xml",
+            LR"cpp(auto button = Get<WSButton>(L"apply");
+auto action = std::make_shared<WSCommand>(
+    [this]
+    {
+        Notify(L"已应用");
+    });
+button->BindCommand(action);
+WSShortcutManager::Bind(L"Ctrl+J", action);)cpp"
+        },
+        {
+            LR"xml(<WSForm name="editor">
+  <WSFormItem text="地址">
+    <WSIPAddressEdit required="true" name="ip" />
+  </WSFormItem>
+</WSForm>)xml",
+            LR"cpp(auto form = Get<WSForm>(L"editor");
+form->Field(L"address", Get(L"ip"));
+if (!form->Validate())
+{
+    Notify(form->Errors().begin()->second);
+})cpp"
+        },
+        {
+            LR"xml(<WSGridEx name="records" items="项目|启用" editable="true" />)xml",
+            LR"cpp(auto model = std::make_shared<WSTableModel>();
+model->Append({L"101", {L"示例项目", L"true"}});
+auto table = Get<WSGridEx>(L"records");
+table->SetModel(model);
+table->SetColumnDelegate(1, {WSItemDelegate::Kind::Check});)cpp"
+        },
+        {
+            LR"xml(<WSDockManager items="列表|画布" edges="left|center">
+  <WSGridEx items="节点" rows="输入;输出" />
+  <WSNodeEditor name="nodes" />
+</WSDockManager>)xml",
+            LR"cpp(auto graph = Get<WSNodeEditor>(L"nodes");
+graph->Add({L"A", L"输入", 32, 40});
+graph->Add({L"B", L"输出", 245, 128});
+graph->Connect(L"A", L"B");)cpp"
+        },
+        {
+            LR"xml(<WSIcon name="icon" icon="folder" size="32" height="48" />)xml",
+            LR"cpp(auto icon = Get<WSIcon>(L"icon");
+icon->Set(L"icon", L"star");
+icon->Set(L"accent", L"#465FD2");)cpp"
+        },
+        {
+            LR"xml(<VBox>
+  <WSCodeEditor name="editor" />
+  <WSDiffViewer name="diff" />
+</VBox>)xml",
+            LR"cpp(auto editor = Get<WSCodeEditor>(L"editor");
+auto diff = Get<WSDiffViewer>(L"diff");
+editor->SetText(L"int index = 0;");
+editor->changed = [diff](const WSChange& event)
+{
+    if (event.action == L"change")
+    {
+        diff->Compare(L"int index = 0;", event.value);
+    }
+};)cpp"
+        },
+        {
+            LR"xml(<VBox>
+  <WSRuler min="0" max="30" height="38" />
+  <WSGanttChart name="plan" editable="true" />
+  <WSMinimap name="map" viewheight="1" height="56" />
+</VBox>)xml",
+            LR"cpp(auto chart = Get<WSGanttChart>(L"plan");
+chart->SetTasks({{L"原型", 2, 7, 0.9}, {L"设计", 6, 13, 0.4}});
+chart->SetRange(0, 15);
+Get<WSMinimap>(L"map")->moved =
+    [chart](double x, double, double width, double)
+    {
+        chart->SetRange(30 * x, 30 * (x + width));
+    };)cpp"
+        },
     };
     // clang-format on
-    static_assert(std::size(examples) == Files + 1);
+    static_assert(std::size(examples) == Schedule + 1);
     const auto& sample = examples[page_];
     return cpp_ ? sample.cpp : sample.xml;
 }
@@ -225,20 +328,28 @@ void WSGalleryData::DrawCode(NimCanvas& p, NimRect r)
     const int step = std::clamp((r.h - 128) / count, 18, 30);
     int number = 1, y = r.y + 73;
     std::wistringstream lines(code);
-    for (std::wstring line; std::getline(lines, line); ++number, y += step) {
+    for (std::wstring line; std::getline(lines, line); ++number, y += step)
+    {
         p.Text({r.x + 12, y, 30, step}, std::to_wstring(number), 0xff849ab9, 13, 2);
         size_t start = line.find_first_not_of(L' ');
         if (start == std::wstring::npos)
+        {
             continue;
+        }
         int left = r.x + 64 + int(start) * 8;
         const bool comment = line.compare(start, 2, L"//") == 0;
-        while (start < line.size()) {
+        while (start < line.size())
+        {
             const bool quoted = line[start] == L'"';
             auto end = comment ? line.size() : line.find(L'"', start + size_t(quoted));
             if (end == std::wstring::npos)
+            {
                 end = line.size();
+            }
             else if (quoted)
+            {
                 ++end;
+            }
             auto part = line.substr(start, end - start);
             const int width = p.Width(part, 15);
             const auto color = comment ? 0xff91a8c8 : quoted ? 0xff83e5cd : 0xffd4defd;

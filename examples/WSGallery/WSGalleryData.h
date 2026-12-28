@@ -23,9 +23,23 @@ class WSGalleryData final
         Commands,
         Feedback,
         Images,
-        Files
+        Files,
+        Styles,
+        Forms,
+        Models,
+        Nodes,
+        Icons,
+        Documents,
+        Schedule
     };
     int page_ = Overview;
+    std::vector<std::wstring> icons_;
+    std::vector<NimRect> iconCells_;
+    int iconStart_ = 0;
+    int iconPage_ = 1;
+    int nodeSerial_ = 0;
+    std::shared_ptr<WSTableModel> records_;
+    std::vector<WSConnection> subscriptions_;
     bool cpp_ = false;
     bool photosReady_ = false;
     std::array<WSViewer::WSImage, 3> previews_;
@@ -41,7 +55,9 @@ class WSGalleryData final
     {
         auto item = std::dynamic_pointer_cast<T>(find_(name));
         if (!item)
+        {
             throw std::runtime_error("WSGallery control missing or has the wrong type");
+        }
         return item;
     }
 
@@ -55,6 +71,12 @@ class WSGalleryData final
     void DrawCode(NimCanvas& painter, NimRect area);
     void CopyCode();
     std::wstring Example() const;
+    void BindExtensions();
+    void BindModels();
+    void BindIcons();
+    void BindDocuments();
+    void BindSchedule();
+    void UpdateNodes();
     void BindCharts();
     void UpdateChart(bool quick);
     void BindTable();

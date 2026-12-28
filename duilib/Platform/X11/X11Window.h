@@ -47,7 +47,10 @@ class NimX11Window final : private WSRenderTarget
     xcb_xic_t ic_ = 0;
     xcb_xim_im_callback callbacks_{};
 #endif
-    xcb_connection_t* Connection() const { return connection_.get(); }
+    xcb_connection_t* Connection() const
+    {
+        return connection_.get();
+    }
     xcb_atom_t Atom(const char* name) const;
     void Request(const char* type, uint32_t a, uint32_t b = 0, uint32_t c = 0, uint32_t d = 0, uint32_t e = 0);
     void ConfigureWindow(const std::wstring& title);
@@ -59,6 +62,7 @@ class NimX11Window final : private WSRenderTarget
     xcb_atom_t dragEnter_{}, dragLeave_{}, dragPosition_{}, dragDrop_{}, dragSelection_{}, uriList_{},
         dropData_{};
     std::weak_ptr<WSWidget> dropTarget_;
+    int dropX_ = 0, dropY_ = 0;
     bool supportsFiles_ = false;
     std::unique_ptr<WSWindowSurface> CreateCanvas(WSRenderer::Backend backend);
     bool PrepareRenderer(WSRenderer::Backend backend) override;

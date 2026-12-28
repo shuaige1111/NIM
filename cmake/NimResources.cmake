@@ -34,9 +34,15 @@ function(nim_embed_notices target)
     set(module "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
     set(generated "${CMAKE_CURRENT_BINARY_DIR}/${target}_resources")
     file(MAKE_DIRECTORY "${generated}")
+    if(NOT EXISTS "${module}/../duilib_license.txt")
+        # 使用安装后的 SDK 时，Nim::UI 已经公开当前平台的声明头文件。
+        target_link_libraries(${target} PRIVATE Nim::UI)
+        return()
+    endif()
     set(notices "")
     foreach(item IN ITEMS "NIM Duilib Framework|LICENSE" "DuiLib|duilib_license.txt"
             "DirectUI|directui_license.txt" "Nayuki QR Code generator|third_party/qrcodegen/LICENSE"
+            "Feather icons|third_party/feather/LICENSE"
             "spdlog|third_party/spdlog/LICENSE" "fmt|third_party/spdlog/LICENSE-fmt")
         string(REPLACE "|" ";" pair "${item}")
         list(GET pair 0 name)

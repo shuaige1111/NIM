@@ -10,7 +10,7 @@ NIM 采用 C++17 和 CMake。仓库内的示例链接 `Nim::UI`，独立应用�
 | `Nim::Base` | 消息循环、工作线程和底层工具 | NimBase |
 | `Nim::UI` | 窗口、布局、输入和控件 | NimDui |
 
-只需要数据和日志时，执行 `cmake -S . -B build/core -DNIM_BUILD_UI=OFF` 和 `cmake --build build/core --target NimCore`。只编译界面库时可设置 `-DNIM_BUILD_GALLERY=OFF`。
+只需要数据和日志时，执行 `cmake -S . -B build/core -DNIM_BUILD_UI=OFF` 和 `cmake --build build/core --target NimCore`。只编译界面库时可以选择 `NimDui` 目标，或同时设置 `-DNIM_BUILD_GALLERY=OFF -DNIM_BUILD_DESIGNER=OFF`。应用不需要运行时检查器时可设置 `-DNIM_ENABLE_INSPECTOR=OFF`。
 
 Linux 优先使用系统开发包。需要 XIM 输入法支持时，可安装 `libxcb-imdkit-dev` 并启动输入法服务。若已将开发包解压到本地，可用 `NIM_LINUX_DEPS` 指定包含 `include` 和 `lib` 的目录。
 
@@ -40,7 +40,7 @@ WSGallery 顶部的分段控件直接调用 `SetBackend`。可先在图表页改
 
 ## 提供头文件和预编译库
 
-在本仓库编译完成后使用 `cmake --install`，将 `--prefix` 指向接收方保存依赖的目录。此步骤只安装头文件、库及随库提供的运行时依赖。不会拷贝实现源码和示例。
+在本仓库编译完成后使用 `cmake --install`，将 `--prefix` 指向接收方保存依赖的目录。安装目录含头文件、动态库、运行时依赖、CMake 配置及声明文件。示例程序和实现源码保留在原工程。
 
 ```bash
 cmake --install build/linux --strip --prefix /path/to/dependencies/nim
@@ -68,15 +68,28 @@ cmake --install build/release --prefix D:/dependencies/nim
 
 使用方将 `include` 和对应平台的声明目录加入头文件搜索路径，按系统与配置链接动态库。Windows 使用 `COMPONENT_BUILD`、`UILIB_DLL`、`UNICODE`、`_UNICODE` 和动态 CRT，Debug 对应 `/MDd`，Release 对应 `/MD`。运行时将需要的动态库放到程序旁边。Linux 应为程序与本地动态库设置 `$ORIGIN`。跨动态库传递的 C++ 类型要求匹配的编译器 ABI。
 
+## 使用预编译 SDK
+
+将 `CMAKE_PREFIX_PATH` 设为安装前缀，或将 `Nim_DIR` 指向其下的 `lib/cmake/Nim`。应用目标已经存在时，可直接使用以下配置。
+
+```cmake
+find_package(Nim CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE Nim::UI)
+nim_copy_runtime(my_app)
+nim_embed_resources(my_app "${CMAKE_CURRENT_SOURCE_DIR}/ui")
+```
+
+导出的 `Nim::UI` 传递公共头文件路径、相关编译定义以及 `Nim::Core` 和 `Nim::Base` 的链接要求。`nim_copy_runtime` 按目标配置复制动态库和所需数据文件，在 Linux 上追加 `$ORIGIN`。使用磁盘资源时可以省去最后一行。内嵌资源目录应包含 `themes` 下的布局文件。
+
 ## 控件结构
 
-`duilib/Control` 保留基础控件，`duilib/Widgets` 提供跨平台扩展控件。基础表格 `WSGrid` 使用 `Present` 和记录标识。需要编辑、冻结列或虚拟行时使用 `WSGridEx` 的 `SetRows` 或 `VirtualRows`。WSGallery 展示 50 个扩展标签，支持按类名或中文名称检索控件，复制配套 XML 和 C++ 片段。Linux 通过 `NimDocument` 加载 XML，应用自绘标签可在载入前用 `RegisterCustomTag` 注册。
+`duilib/Control` 保留基础控件，`duilib/Widgets` 提供跨平台扩展控件。基础表格 `WSGrid` 使用 `Present` 和记录标识。需要编辑、冻结列或虚拟行时使用 `WSGridEx` 的 `SetRows` 或 `VirtualRows`。WSGallery 展示 95 个扩展标签，支持按类名或中文名称检索控件，复制配套 XML 和 C++ 片段。Linux 通过 `NimDocument` 加载 XML，应用自绘标签可在载入前用 `RegisterCustomTag` 注册。
 
 从仓库根目录执行 `cmake -P cmake/FormatWS.cmake` 整理 WS 文件。该命令读取本库的 `.clang-format`，统一 UTF-8 BOM 和 CRLF。
 
 ## 将资源编入程序
 
-仓库内的示例通过 CMake 函数生成内嵌资源。只使用预编译库的项目自行维护资源编译步骤，应用侧的许可文本直接来自已安装的头文件。
+仓库内的示例通过 CMake 函数生成内嵌资源。使用预编译库时，`find_package` 同样提供资源编译函数，应用侧的声明文本来自已安装的头文件。
 
 ```cmake
 nim_embed_resources(my_app "${CMAKE_CURRENT_SOURCE_DIR}/ui")
@@ -93,7 +106,9 @@ Windows 宿主在 `ui::GlobalManager::Startup` 之前打开嵌入的资源。校
 if (!ui::GlobalManager::OpenEmbeddedResources(NimEmbeddedResources::bytes,
                                                sizeof(NimEmbeddedResources::bytes),
                                                NimEmbeddedResources::sha256))
+{
     return false;
+}
 ui::GlobalManager::Startup(L"", {}, true);
 ```
 
@@ -153,3 +168,4 @@ NimLog::Stop();
 - 网易云信 NIM Duilib Framework 基于 `f2e3dea9667bf0d7944886d1ea11897710c7cc32` 修改，保留 `LICENSE`、`duilib_license.txt` 和 `directui_license.txt`。DirectUI 对以营利为目的出售源文件有单独的书面同意条款。
 - spdlog 1.15.3 使用随附头文件和内置 fmt 11.2.0。许可位于 `third_party/spdlog/LICENSE` 和 `third_party/spdlog/LICENSE-fmt`。
 - Nayuki QR Code generator 使用随附的 C 源码，许可位于 `third_party/qrcodegen/LICENSE`。
+- Feather 图标轮廓及许可位于 `third_party/feather`。

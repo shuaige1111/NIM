@@ -3,7 +3,7 @@ add_library(NimBase SHARED base/framework/message_pump.cpp
     runtime/Dispatcher.cpp runtime/Worker.cpp runtime/linux/LinuxPump.cpp)
 add_library(Nim::Base ALIAS NimBase)
 target_compile_features(NimBase PUBLIC cxx_std_17)
-target_include_directories(NimBase PUBLIC "${nim}")
+target_include_directories(NimBase PUBLIC "$<BUILD_INTERFACE:${nim}>" "$<INSTALL_INTERFACE:include>")
 target_link_libraries(NimBase PUBLIC Threads::Threads PRIVATE NimCore)
 target_link_options(NimBase PRIVATE -Wl,-z,defs)
 
@@ -28,7 +28,7 @@ add_library(NimDui SHARED
     duilib/Platform/Linux/WSFileDialogLinux.cpp
     duilib/Platform/Cairo/Canvas.cpp)
 add_library(Nim::UI ALIAS NimDui)
-target_include_directories(NimDui PUBLIC "${nim}")
+target_include_directories(NimDui PUBLIC "$<BUILD_INTERFACE:${nim}>" "$<INSTALL_INTERFACE:include>")
 target_compile_features(NimDui PUBLIC cxx_std_17)
 target_link_options(NimDui PRIVATE -Wl,-z,defs)
 target_link_libraries(NimDui PUBLIC NimBase NimCore PRIVATE OpenSSL::Crypto LibXml2::LibXml2 PkgConfig::XCB)

@@ -39,7 +39,14 @@ function(nim_install_ui)
             install(FILES "${icu_data}" DESTINATION "${lib_dir}")
         endif()
     endif()
-    install(TARGETS ${modules}
+    set_target_properties(NimCore PROPERTIES EXPORT_NAME Core)
+    set_target_properties(NimBase PROPERTIES EXPORT_NAME Base)
+    set_target_properties(NimDui PROPERTIES EXPORT_NAME UI)
+    if(TARGET NimSkia)
+        set_target_properties(NimSkia PROPERTIES EXPORT_NAME Skia)
+    endif()
+    target_include_directories(NimDui INTERFACE "$<INSTALL_INTERFACE:include/notices/${platform}>")
+    install(TARGETS ${modules} EXPORT NimTargets
         RUNTIME DESTINATION "${lib_dir}"
         ARCHIVE DESTINATION "${lib_dir}"
         LIBRARY DESTINATION "${lib_dir}")
@@ -57,4 +64,28 @@ function(nim_install_ui)
     nim_embed_notices(NimDui ${extra_notices})
     install(FILES "${CMAKE_CURRENT_BINARY_DIR}/NimDui_resources/NimNotices.h"
         DESTINATION "include/notices/${platform}")
+
+    # 配置文件按平台分开。导入目标使用相对安装位置，移动 SDK 目录后无需重新生成。
+    include(CMakePackageConfigHelpers)
+    set(config_dir "lib/cmake/Nim")
+    set(config_build "${CMAKE_CURRENT_BINARY_DIR}/nim-config")
+    file(MAKE_DIRECTORY "${config_build}")
+    if(xim_notice AND EXISTS "${xim_notice}")
+        set(nim_xim true)
+    else()
+        set(nim_xim false)
+    endif()
+    install(EXPORT NimTargets NAMESPACE Nim:: FILE NimTargets.cmake
+        DESTINATION "${config_dir}/${platform}")
+    configure_package_config_file("${nim}/cmake/NimConfig.cmake.in" "${config_build}/NimConfig.cmake"
+        INSTALL_DESTINATION "${config_dir}")
+    configure_file("${nim}/cmake/NimRuntime.cmake.in" "${config_build}/NimRuntime.cmake" @ONLY)
+    write_basic_package_version_file("${config_build}/NimConfigVersion.cmake"
+        VERSION "${PROJECT_VERSION}" COMPATIBILITY SameMajorVersion)
+    install(FILES "${config_build}/NimConfig.cmake" "${config_build}/NimConfigVersion.cmake"
+        "${nim}/cmake/NimResources.cmake" "${nim}/cmake/CompileResources.cmake"
+        "${nim}/cmake/NimEmbeddedResources.h.in"
+        DESTINATION "${config_dir}")
+    install(FILES "${config_build}/NimRuntime.cmake" DESTINATION "${config_dir}/${platform}")
+    install(FILES "${nim}/third_party/feather/LICENSE" DESTINATION "share/Nim/licenses" RENAME Feather.txt)
 endfunction()

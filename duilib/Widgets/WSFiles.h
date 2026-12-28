@@ -7,24 +7,36 @@ class WSFileDialog;
 class WS_UI_API WSFiles : public WSWidget
 {
   public:
-    bool AcceptsText() const override { return true; }
+    bool AcceptsText() const override
+    {
+        return true;
+    }
     bool Open(const std::wstring& folder);
     // 从界面线程打开文件或文件夹选择窗口，结果通过 changed 通知。
     void Browse();
-    bool Animated() const override { return bool(dialog_); }
+    bool Animated() const override
+    {
+        return bool(dialog_);
+    }
     bool Tick(WSClock::time_point now) override;
-    const std::wstring& Directory() const { return directory_; }
+    const std::wstring& Directory() const
+    {
+        return directory_;
+    }
     std::wstring Selection() const;
     std::vector<std::wstring> paths;
 
   protected:
-    explicit WSFiles(const std::wstring& type) : WSWidget(type) {}
+    explicit WSFiles(const std::wstring& type) : WSWidget(type)
+    {
+    }
     void Load() override;
     void Draw(NimCanvas& p) override;
     bool Handle(const WSInput& e) override;
 
   private:
-    struct WSEntry {
+    struct WSEntry
+    {
         std::wstring name;
         bool folder = false;
     };
@@ -46,7 +58,10 @@ class WS_UI_API WSFiles : public WSWidget
     NimRect ClearArea() const;
     int PickerPart(int x, int y) const;
     std::wstring ShortPath(NimCanvas& painter, int width, const std::wstring& path) const;
-    bool FoldersOnly() const { return tag == L"WSDirectoryPicker" || Get(L"mode") == L"directory"; }
+    bool FoldersOnly() const
+    {
+        return tag == L"WSDirectoryPicker" || Get(L"mode") == L"directory";
+    }
     bool Accepted(const std::filesystem::path& path) const;
     int PageSize() const;
     int MaxFirst() const;
@@ -62,17 +77,32 @@ class WS_UI_API WSFiles : public WSWidget
 class WS_UI_API WSFilePicker final : public WSFiles
 {
   public:
-    WSFilePicker() : WSFiles(L"WSFilePicker") {}
+    WSFilePicker() : WSFiles(L"WSFilePicker")
+    {
+    }
 };
 
 class WS_UI_API WSDirectoryPicker final : public WSFiles
 {
   public:
-    WSDirectoryPicker() : WSFiles(L"WSDirectoryPicker") {}
+    WSDirectoryPicker() : WSFiles(L"WSDirectoryPicker")
+    {
+    }
 };
 
 class WS_UI_API WSFileDrop final : public WSFiles
 {
   public:
-    WSFileDrop() : WSFiles(L"WSFileDrop") {}
+    WSFileDrop() : WSFiles(L"WSFileDrop")
+    {
+    }
+};
+
+// 复用路径导航、类型过滤和滚动逻辑，始终展示目录内容。
+class WS_UI_API WSFileExplorer final : public WSFiles
+{
+  public:
+    WSFileExplorer() : WSFiles(L"WSFileExplorer")
+    {
+    }
 };

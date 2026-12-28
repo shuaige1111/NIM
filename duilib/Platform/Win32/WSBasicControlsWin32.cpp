@@ -3,7 +3,9 @@
 std::string NimUi::Utf8(const std::wstring& value)
 {
     if (value.empty())
+    {
         return {};
+    }
     int n = WideCharToMultiByte(CP_UTF8, 0, value.data(), int(value.size()), nullptr, 0, nullptr, nullptr);
     std::string bytes(n, 0);
     WideCharToMultiByte(CP_UTF8, 0, value.data(), int(value.size()), bytes.data(), n, nullptr, nullptr);
@@ -13,19 +15,24 @@ std::string NimUi::Utf8(const std::wstring& value)
 bool NimUi::Copy(HWND owner, const std::wstring& value)
 {
     if (value.empty() || !::OpenClipboard(owner))
+    {
         return false;
+    }
     size_t bytes = (value.size() + 1) * sizeof(wchar_t);
     auto handle = GlobalAlloc(GMEM_MOVEABLE, bytes);
     auto memory = handle ? GlobalLock(handle) : nullptr;
     bool ok = false;
-    if (memory) {
+    if (memory)
+    {
         memcpy(memory, value.c_str(), bytes);
         GlobalUnlock(handle);
         ok = ::EmptyClipboard() && ::SetClipboardData(CF_UNICODETEXT, handle);
     }
     ::CloseClipboard();
     if (!ok && handle)
+    {
         GlobalFree(handle);
+    }
     return ok;
 }
 
@@ -40,7 +47,9 @@ NimDateTime NimUi::LocalTime()
 void WSDate::Activate()
 {
     if (!IsEnabled() || !GetWindow())
+    {
         return;
+    }
     auto alive = GetWeakFlag();
     const auto r = GetPosWithScrollOffset();
     auto owner = GetWindow()->GetHWND();
@@ -48,7 +57,9 @@ void WSDate::Activate()
         ::CreateWindowExW(0, DATETIMEPICK_CLASSW, nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP, r.left, r.top,
                           r.GetWidth(), r.GetHeight(), owner, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!date)
+    {
         return;
+    }
     ::SendMessageW(date, WM_SETFONT, (WPARAM)ui::GlobalManager::GetFont(L"small"), TRUE);
     DateTime_SetFormat(date, clock_ ? L"yyyy-MM-dd HH:mm:ss" : L"yyyy-MM-dd");
     SYSTEMTIME initial{WORD(time_.year),   WORD(time_.month),  0, WORD(time_.day), WORD(time_.hour),
@@ -58,8 +69,10 @@ void WSDate::Activate()
     ::PostMessageW(date, WM_KEYDOWN, VK_F4, 0);
     bool accept = true;
     MSG msg{};
-    while (::IsWindow(date) && !alive.expired()) {
-        if (!::PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE)) {
+    while (::IsWindow(date) && !alive.expired())
+    {
+        if (!::PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE))
+        {
             ::WaitMessage();
             continue;
         }
@@ -67,31 +80,46 @@ void WSDate::Activate()
         if (msg.hwnd == owner &&
             (msg.message == WM_LBUTTONDOWN || msg.message == WM_RBUTTONDOWN || msg.message == WM_CLOSE ||
              msg.message == WM_MOUSEWHEEL || msg.message == WM_NCLBUTTONDOWN))
+        {
             break;
+        }
         int next = ::GetMessageW(&msg, nullptr, 0, 0);
-        if (next <= 0) {
+        if (next <= 0)
+        {
             if (!next)
+            {
                 ::PostQuitMessage(int(msg.wParam));
+            }
             break;
         }
         if (msg.message == WM_KEYDOWN &&
-            (msg.wParam == VK_RETURN || msg.wParam == VK_ESCAPE || msg.wParam == VK_TAB)) {
+            (msg.wParam == VK_RETURN || msg.wParam == VK_ESCAPE || msg.wParam == VK_TAB))
+        {
             accept = msg.wParam != VK_ESCAPE;
             break;
         }
         ::TranslateMessage(&msg);
         ::DispatchMessageW(&msg);
         if (!::IsWindow(date) || (::GetFocus() != date && !DateTime_GetMonthCal(date)))
+        {
             break;
+        }
     }
     SYSTEMTIME t{};
-    if (::IsWindow(date)) {
+    if (::IsWindow(date))
+    {
         if (!alive.expired() && accept && DateTime_GetSystemtime(date, &t) == GDT_VALID)
+        {
             SetTime({t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond});
+        }
         ::DestroyWindow(date);
         if (::IsWindow(owner) && ::GetActiveWindow() == owner)
+        {
             ::SetFocus(owner);
+        }
         if (!alive.expired())
+        {
             Invalidate();
+        }
     }
 }

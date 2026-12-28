@@ -7,9 +7,11 @@
 class WSFileDialog final
 {
   public:
-    struct WSRequest {
+    struct WSRequest
+    {
         uintptr_t owner = 0;
         bool folder = false;
+        bool save = false;
         bool showHidden = false;
         std::wstring title;
         std::wstring directory;
@@ -31,7 +33,10 @@ class WSFileDialog final
 
     void Show(const WSRequest& request);
     State Poll();
-    const std::wstring& Result() const { return path_; }
+    const std::wstring& Result() const
+    {
+        return path_;
+    }
 
   private:
     State state_ = State::Failed;

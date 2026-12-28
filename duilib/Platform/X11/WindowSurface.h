@@ -8,5 +8,5 @@ class WSWindowSurface
     virtual ~WSWindowSurface() = default;
     virtual NimCanvas& Canvas() = 0;
     virtual void Resize(int width, int height) = 0;
-    virtual void Present() = 0;
+    virtual void Present(NimRect region) = 0;
 };

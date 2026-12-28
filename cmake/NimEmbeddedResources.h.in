@@ -1,0 +1,14 @@
+﻿#pragma once
+#include <array>
+
+// 由资源编译步骤生成。布局和语言文件在源目录中维护。
+class NimEmbeddedResources final
+{
+  public:
+    inline static constexpr unsigned char bytes[] = {
+@data@
+    };
+    inline static constexpr std::array<unsigned char, 32> sha256 = {
+@digest@
+    };
+};

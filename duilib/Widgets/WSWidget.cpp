@@ -1,0 +1,249 @@
+﻿#include "WSWidget.h"
+#include <iomanip>
+#include <sstream>
+#include <limits>
+
+std::wstring WSWidget::Get(const std::wstring& key, const std::wstring& fallback) const
+{
+    auto it = props_.find(key);
+    return it == props_.end() ? fallback : it->second;
+}
+
+double WSWidget::Parse(const std::wstring& value, double fallback)
+{
+    std::wistringstream s(value);
+    s.imbue(std::locale::classic());
+    double v;
+    if (!(s >> v) || !std::isfinite(v))
+        return fallback;
+    s >> std::ws;
+    return s.eof() ? v : fallback;
+}
+
+double WSWidget::Number(const std::wstring& key, double fallback) const
+{
+    return Parse(Get(key), fallback);
+}
+
+int WSWidget::Integer(const std::wstring& key, int fallback) const
+{
+    return static_cast<int>(std::clamp(Number(key, fallback), -1e8, 1e8));
+}
+
+bool WSWidget::Flag(const std::wstring& key, bool fallback) const
+{
+    auto s = Get(key);
+    return s.empty() ? fallback : s == L"true" || s == L"1";
+}
+
+std::wstring WSWidget::Format(double v, int precision)
+{
+    std::wostringstream s;
+    s.imbue(std::locale::classic());
+    s << std::fixed << std::setprecision(std::clamp(precision, 0, 10)) << v;
+    return s.str();
+}
+
+std::vector<std::wstring> WSWidget::Split(const std::wstring& value, wchar_t separator)
+{
+    std::wistringstream s(value);
+    std::vector<std::wstring> parts;
+    for (std::wstring item; std::getline(s, item, separator);)
+        parts.push_back(item);
+    return parts;
+}
+
+uint32_t WSWidget::Color(const std::wstring& value, uint32_t fallback)
+{
+    if (value.empty())
+        return fallback;
+    auto hex = value.substr(value.front() == L'#' ? 1 : 0);
+    if ((hex.size() != 6 && hex.size() != 8) ||
+        hex.find_first_not_of(L"0123456789abcdefABCDEF") != std::wstring::npos)
+        return fallback;
+    return uint32_t(std::wcstoul(hex.c_str(), nullptr, 16)) | (hex.size() == 6 ? 0xff000000u : 0u);
+}
+
+uint32_t WSWidget::Mix(uint32_t a, uint32_t b, double f)
+{
+    f = std::clamp(f, 0., 1.);
+    uint32_t result = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+        const auto x = (a >> shift) & 255, y = (b >> shift) & 255;
+        result |= uint32_t(x * (1 - f) + y * f + .5) << shift;
+    }
+    return result;
+}
+
+void WSWidget::Appearance()
+{
+    theme = {};
+    if (Get(L"theme") == L"dark")
+        theme = {0xff1e292e, 0xff253339, 0xff42545a, 0xffedf6f8, 0xffaac0c7,
+                 0xff4dd3c0, 0xff244943, 0xffff868f, 0xffffc05e};
+    if (Get(L"theme") == L"business")
+        theme = {0xfff4f7fc, 0xffffffff, 0xffd4dfea, 0xff183156, 0xff536984, 0xff215fc6, 0xffe2edff};
+    if (Get(L"theme") == L"office")
+        theme = {0xffffffff, 0xffffffff, 0xffc7c7c7, 0xff303030, 0xff444444, 0xff2b579a, 0xffc6dcff};
+    if (Get(L"density") == L"compact") {
+        theme.row = 24;
+        theme.font = 12;
+        theme.gap = 4;
+    }
+    if (Get(L"density") == L"comfortable") {
+        theme.row = 38;
+        theme.font = 15;
+        theme.gap = 8;
+    }
+    theme.accent = Color(Get(L"accent"), theme.accent);
+}
+
+void WSWidget::Configure(WSProps p)
+{
+    props_ = std::move(p);
+    Appearance();
+    items = Split(Get(L"items"));
+    text = Get(L"text");
+    selected = std::clamp(Integer(L"index"), 0, std::max(0, int(items.size()) - 1));
+    Load();
+    Refresh();
+}
+
+void WSWidget::Set(const std::wstring& key, const std::wstring& value)
+{
+    props_[key] = value;
+    if (tag == L"WSChart" && key == L"draggable") {
+        Refresh();
+        return;
+    }
+    if (key == L"theme" || key == L"density" || key == L"accent") {
+        Appearance();
+        Refresh();
+    } else
+        Configure(props_);
+}
+
+void WSWidget::Arrange(NimRect bounds, size_t)
+{
+    bounds_ = bounds;
+}
+
+void WSWidget::Paint(NimCanvas& p, bool hot, bool focused, bool enabled)
+{
+    if (bounds_.w <= 0 || bounds_.h <= 0)
+        return;
+    hot_ = hot;
+    focused_ = focused;
+    enabled_ = enabled;
+    p.Save(bounds_);
+    p.Fill(bounds_, theme.surface);
+    Draw(p);
+    if (focused && enabled)
+        p.Stroke(bounds_, theme.accent);
+    if (!enabled)
+        p.Fill(bounds_, (theme.panel & 0xffffffu) | 0x99000000u);
+    p.Restore();
+}
+
+void WSWidget::Refresh()
+{
+    if (invalidate)
+        invalidate();
+}
+
+void WSWidget::Emit(const std::wstring& action, int index, const std::wstring& value, int column, double low,
+                    double high)
+{
+    pending_.push_back({action, index, column, value, low, high});
+}
+
+// 先完成状态变更再发通知，允许回调切换页面并释放原宿主。
+bool WSWidget::Input(WSInput e)
+{
+    auto keep = weak_from_this().lock();
+    if (e.type == WSType::Leave || e.type == WSType::Cancel)
+        mouseX_ = mouseY_ = -1;
+    else if (e.type != WSType::Key && e.type != WSType::Blur) {
+        mouseX_ = e.x;
+        mouseY_ = e.y;
+    }
+    bool used = Handle(e);
+    auto notices = std::move(pending_);
+    pending_.clear();
+    Refresh();
+    auto notify = changed;
+    if (notify)
+        for (const auto& change : notices) {
+            notify(change);
+            if (keep && keep.use_count() == 1)
+                break;
+        }
+    return used;
+}
+
+void WSWidget::Label(NimCanvas& p, NimRect r, const std::wstring& s, uint32_t ink, int align, bool bold) const
+{
+    if (r.w > 0 && r.h > 0)
+        p.Text(r, s, ink ? ink : theme.ink, theme.font, align, bold);
+}
+
+void WSWidget::Button(NimCanvas& p, NimRect r, const std::wstring& s, bool active) const
+{
+    if (r.w <= 0 || r.h <= 0)
+        return;
+    if (active || r.Has(mouseX_, mouseY_))
+        p.Fill(r, active ? theme.tint : Mix(theme.surface, theme.tint, .6));
+    Label(p, r.Inset(3, 0), s, active ? theme.accent : theme.ink, 1, active);
+    if (active)
+        p.Fill({r.x, r.Bottom() - 2, r.w, 2}, theme.accent);
+}
+
+// 用相同的线段和圆头绘制勾号，不受字体回退或字符基线影响。
+void WSWidget::CheckMark(NimCanvas& p, int x, int y, uint32_t color) const
+{
+    p.Line(x - 4, y, x - 1, y + 3, color, 2);
+    p.Line(x - 1, y + 3, x + 4, y - 3, color, 2);
+    Dot(p, x - 4, y, 1, color);
+    Dot(p, x - 1, y + 3, 1, color);
+    Dot(p, x + 4, y - 3, 1, color);
+}
+
+void WSWidget::CheckBox(NimCanvas& p, NimRect area, bool checked, bool hover) const
+{
+    if (area.w < 16 || area.h < 16)
+        return;
+    const int x = area.x + area.w / 2;
+    const int y = area.y + area.h / 2;
+    const auto square = [&](int half, int radius, uint32_t ink) {
+        const int offset = half - radius;
+        p.Fill({x - offset, y - half, offset * 2, half * 2}, ink);
+        p.Fill({x - half, y - offset, half * 2, offset * 2}, ink);
+        for (int dx : {-offset, offset})
+            for (int dy : {-offset, offset})
+                Dot(p, x + dx, y + dy, radius, ink);
+    };
+    if (hover)
+        square(10, 5, Mix(theme.surface, theme.accent, .18));
+    if (!checked) {
+        square(8, 4, hover ? theme.accent : Mix(theme.line, theme.muted, .40));
+        square(7, 3, theme.surface);
+        return;
+    }
+    const auto fill = hover ? Mix(theme.accent, theme.ink, .12) : theme.accent;
+    square(8, 4, fill);
+    const int light = 299 * ((fill >> 16) & 255) + 587 * ((fill >> 8) & 255) + 114 * (fill & 255);
+    CheckMark(p, x, y, light > 155000 ? 0xff10243b : 0xffffffff);
+}
+
+void WSWidget::Dot(NimCanvas& p, int x, int y, int r, uint32_t color) const
+{
+    if (r > 0)
+        p.Arc(x, y, r, 0, 6.283185307179586, color);
+}
+
+void WSWidget::Rule(NimCanvas& p, NimRect r, double f, uint32_t color) const
+{
+    p.Fill(r, theme.line);
+    r.w = int(std::round(r.w * std::clamp(f, 0., 1.)));
+    p.Fill(r, color);
+}

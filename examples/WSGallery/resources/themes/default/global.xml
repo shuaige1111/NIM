@@ -1,0 +1,20 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Global>
+  <Font id="body" name="Microsoft YaHei UI" size="14" default="true" />
+  <Font id="small" name="Microsoft YaHei UI" size="12" />
+  <Font id="lead" name="Microsoft YaHei UI" size="16" bold="true" />
+  <Font id="caption" name="Microsoft YaHei UI" size="17" />
+  <TextColor name="textdefaultcolor" value="#FF192942" />
+  <TextColor name="ink" value="#FF192942" />
+  <TextColor name="muted" value="#FF64748B" />
+  <TextColor name="paper" value="#FFF2F5FA" />
+  <TextColor name="white" value="#FFFFFFFF" />
+  <TextColor name="night" value="#FF122139" />
+  <TextColor name="line" value="#FFE2E8F1" />
+  <TextColor name="rose" value="#FFD74755" />
+  <Class name="card" bkcolor="white" padding="20,16,20,16" childmargin="10" />
+  <Class name="section" font="lead" normaltextcolor="ink" height="26" align="left,vcenter" />
+  <Class name="note" font="small" normaltextcolor="muted" height="22" align="left,vcenter" />
+  <Class name="label" font="body" normaltextcolor="ink" height="23" align="left,vcenter" />
+  <Class name="titleButton" font="caption" normaltextcolor="muted" hotcolor="line" width="44" height="stretch" align="center,vcenter" />
+</Global>

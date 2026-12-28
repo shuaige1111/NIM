@@ -1,0 +1,11 @@
+﻿#pragma once
+#include "WSNumeric.h"
+#include "WSWorkspace.h"
+#include "WSActions.h"
+#include "WSTable.h"
+#include "WSEditor.h"
+#include "WSViewer.h"
+#include "WSDisplay.h"
+#include "WSColor.h"
+#include "WSFiles.h"
+#include "WSChart.h"

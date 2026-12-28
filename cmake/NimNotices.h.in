@@ -1,0 +1,8 @@
+﻿#pragma once
+
+// 原始声明集中显示在程序内，交付目录无需额外的许可文件。
+class NimNotices final
+{
+  public:
+    inline static constexpr wchar_t text[] = LR"nim_notice(@notices@)nim_notice";
+};

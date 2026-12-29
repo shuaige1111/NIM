@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "core/NimCoreExport.h"
+#include "core/NimBuild.h"
 
 #define NIM_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
 #define NIM_VERSION_MINOR @PROJECT_VERSION_MINOR@
@@ -7,9 +8,15 @@
 #define NIM_VERSION_STRING "@PROJECT_VERSION@"
 #define NIM_ABI_VERSION @NIM_ABI_VERSION@
 
+#ifdef _MSC_VER
+#pragma detect_mismatch("NimABI", "@NIM_ABI_VERSION@")
+#endif
+
 class NIM_CORE_API NimVersion final
 {
   public:
+    static const NimBuildInfo& Build() noexcept;
+    static bool Matches(const NimBuildInfo& other) noexcept;
     static const char* Runtime() noexcept;
     static unsigned Abi() noexcept;
     static bool Compatible(unsigned abi = NIM_ABI_VERSION, unsigned minor = NIM_VERSION_MINOR) noexcept;

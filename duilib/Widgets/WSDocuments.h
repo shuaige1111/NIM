@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "WSPaint.h"
+#include "WSText.h"
 
 // 编辑器保存原文，行号和语法颜色只在绘制时生成。
 class WS_UI_API WSCodeEditor final : public WSWidget
@@ -18,14 +19,8 @@ class WS_UI_API WSCodeEditor final : public WSWidget
     }
 
   private:
-    struct Snapshot
-    {
-        std::wstring value;
-        size_t caret, anchor;
-    };
-    std::vector<Snapshot> undo_, redo_;
+    WSTextDocument document_;
     std::vector<size_t> starts_{0};
-    size_t caret_ = 0, anchor_ = 0;
     int first_ = 0, horizontal_ = 0, advance_ = 8;
     bool dragging_ = false;
     int Row(size_t pos) const;
@@ -36,7 +31,7 @@ class WS_UI_API WSCodeEditor final : public WSWidget
     void Index();
     void Reveal();
     void Replace(const std::wstring& value);
-    bool Restore(std::vector<Snapshot>& from, std::vector<Snapshot>& to);
+    bool Restore(bool redo);
     void Load() override;
     bool UpdateProperty(const std::wstring& key, const std::wstring& value) override;
     void Draw(NimCanvas& p) override;

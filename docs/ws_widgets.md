@@ -68,7 +68,7 @@ bin\WSGallery.exe
 | 文档与文件 | 比较两个文本版本、撤销与重做，翻页查看报告 |
 | 计划与标尺 | 调整任务工期，在标尺或缩略图上移动视野 |
 
-每个分类的 XML 和 C++ 片段共用一组控件名。代码中的 `Get<T>` 是 [WSGalleryData.h](../examples/WSGallery/WSGalleryData.h) 的查找辅助方法。两个入口将 [Windows 宿主](../examples/WSGallery/WSMainWin32.cpp) 或 [Linux 场景](../examples/WSGallery/WSMainLinux.cpp) 的查找函数交给 `Bind`。接入现有应用时也可按下文「数据和事件」直接获取控件。
+每个分类的 XML 和 C++ 片段共用一组控件名。代码中的 `Get<T>` 是 [WSGalleryData.h](../examples/WSGallery/WSGalleryData.h) 的查找辅助方法。[统一入口](../examples/WSGallery/WSMain.cpp) 将 `WSWindow::Find` 包装成查找函数交给 `Bind`。接入现有应用时也可按下文「数据和事件」直接获取控件。
 
 完整演示的数据和回调位于 [WSGalleryDemos.cpp](../examples/WSGallery/WSGalleryDemos.cpp)，检索项目位于 [WSGalleryCatalog.cpp](../examples/WSGallery/WSGalleryCatalog.cpp)，可复制的短例位于 [WSGalleryCode.cpp](../examples/WSGallery/WSGalleryCode.cpp)。界面插图由 [WSGalleryArtwork.h](../examples/WSGallery/WSGalleryArtwork.h) 在内存中生成。文件与文件夹示例见 [WSGalleryFiles.cpp](../examples/WSGallery/WSGalleryFiles.cpp)，选择记录只保存在内存中。
 
@@ -248,6 +248,8 @@ if (range)
 
 切换布局会保留当前值及编辑中的文本。直接调用 `SetButtonLayout`，或通过 `Set(L"buttonlayout", L"right")` 设置。读取布局使用 `GetButtonLayout()`。
 
+在步进框的 `commit` 回调中，`Value()`、`Get(L"value")` 和 `WSProperty::Read(*spin, L"value", 0.0)` 对应同一份已提交数值。输入中的临时文本在确认前不会覆盖它。使用 `SetValue` 时也会保存按范围和步长调整后的结果。读取小数时给 `Read` 传入浮点默认值。
+
 ```cpp
 using Layout = WSSpinBox::ButtonLayout;
 spin->SetButtonLayout(Layout::Right);
@@ -361,3 +363,12 @@ auto after = panel->OnEvent(L"commit",
 ## 编码与排版
 
 从项目根目录执行 `cmake -P cmake/FormatWS.cmake`。需要能找到 clang-format 15 或更高版本，或通过 `-DWS_FORMATTER=...` 指定路径。脚本只整理 WS 控件、平台适配和示例，采用仓库的 `.clang-format`。所有项目新增和修改的 C++ 代码采用 Allman 风格，函数、类型、Lambda 和控制语句的左花括号单独占一行，与右花括号对齐。条件和循环体即使只有一行也要使用完整花括号。缩进 4 个空格，建议每行最多 112 列。一个函数只处理一个意图。输入回调按键盘、鼠标、提交与取消分别组织。对坐标换算、对象生命周期和非显然的规则写简短中文注释。
+
+
+## 编辑与增量更新
+
+- 输入框、表格单元格、步进框和代码编辑器共用 `WSTextDocument`。支持选区替换、剪切、复制、粘贴、撤销和重做。撤销历史记录发生变化的区间，最多保存 128 次操作。单行编辑将换行和制表符转为空格，多行编辑统一使用 LF。
+- `WSTextCursor` 负责移动和删除，避免拆开 UTF-16 代理对，兼顾常用组合标记。代码编辑器按等宽列计算中文和制表符，单行输入按当前画布测量字形。`WSInputMethod::Caret` 提供输入法定位使用的逻辑矩形。Linux 的系统输入法需要可用的 XIM 后端和输入法服务。
+- `WSChart::AppendBatch(series, points, maximum, follow)` 适合一批采样一次交给 UI 线程。普通序列按滑动窗口保留极值，只在批次结束时计算轴范围和申请重绘。堆叠图按横坐标重新求和。需要保留已有视野时将 `follow` 设为 false。
+- `WSAbstractItemModel::ObserveChanges` 接收 `WSModelChange`，行列范围使用从 0 开始的闭区间。自定义模型的 `Changed()` 仍表示整体更新。只修改单元格时可传递 `Cells` 范围，表格保留编辑和选区。插入、删除、筛选或排序依据变化时仍可执行整体同步。
+- `WSCanvasEditor` 复用尺寸和子项约束均未变的排列结果。在换行布局或非伸展对齐的子项上设置 `layoutwidth="auto"` 或 `layoutheight="auto"` 可按文字和主题计算首选尺寸。第一帧使用控件默认尺寸，画布测量完成后再排一次。

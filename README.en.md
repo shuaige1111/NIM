@@ -30,6 +30,8 @@ bin\WSGallery.exe
 
 ### Linux
 
+For optional multi-monitor detection on Ubuntu, install `libx11-dev` and `libxrandr-dev` before configuring the build.
+
 Use an X11 or XWayland session. On Ubuntu, install the development packages you need. Zenity provides the file and folder dialogs.
 
 ```bash
@@ -57,7 +59,7 @@ Run `bin\WSDesigner.exe` or `./bin/WSDesigner`. Select **打开文件** (Open) t
 
 ## Use NIM in an application
 
-The [standalone example](examples/SDK) uses `find_package(Nim 2 CONFIG REQUIRED COMPONENTS Core UI)` and `Nim::UI`. A spin box changes the line width in a chart through an event handler on the parent container. Point `Nim_DIR` to the `nim-config` directory of a completed build or use the installed SDK prefix. Version 2 changes the binary interface. Update headers and libraries together and rebuild applications and plugins. See the [SDK guide](docs/sdk.md) and [change log](CHANGELOG.md) in Chinese.
+The [standalone example](examples/SDK) uses `find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core UI)` and `nim_add_application`. Windows and Linux share [WSMain.cpp](examples/SDK/WSMain.cpp). `WSApplication` manages windows and the event loop. A spin box changes the line width in a chart through an event handler on the parent container. Point `Nim_DIR` to the `nim-config` directory of a completed build or use the installed SDK prefix. Version 3 changes the binary interface. Update headers and libraries together and rebuild applications and plugins. See the [SDK guide](docs/sdk.md) and [change log](CHANGELOG.md) in Chinese.
 
 ## Find an example
 

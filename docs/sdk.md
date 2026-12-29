@@ -2,7 +2,7 @@
 
 ## 开发时接入
 
-使用 CMake 3.20 及以上版本和 C++17。先编译 NIM 动态库，再独立配置消费工程。可以只复制 `examples/SDK` 作为独立工程，不需要把 NIM 加入应用的源码树。
+使用 CMake 3.20 及以上版本和 C++17。先编译 NIM 动态库，再单独配置应用工程。可以只复制 `examples/SDK` 作为独立工程，不需要把 NIM 加入应用的源码树。
 
 Windows 在 MSVC x64 开发者命令行执行。
 
@@ -28,17 +28,17 @@ cmake --build build/consumer-linux --target NimConsumer
 
 ### 示例代码怎么读
 
-1. `WSMainWin32.cpp` 和 `WSMainLinux.cpp` 各自负责检查运行时版本、加载内嵌主题、创建窗口和启动消息循环。
+1. `WSMain.cpp` 是两个平台共用的入口。窗口、资源和事件循环由 `WSApplication` 管理。
 2. `resources/themes/default/global.xml` 定义全局字体与颜色。`layout.xml` 用纵向布局容纳工具栏和图表，工具栏中的步进框采用右侧上下箭头。
-3. `WSExample.h` 由两端共用。它读取图表属性说明中的默认线宽，在父容器上接收 `commit` 事件，调用 `WSProperty::Apply` 更新折线宽度。连接由窗口持有，关闭时自动解绑。
+3. `WSExample.h` 由两端共用。它读取图表属性说明中的默认线宽，在父容器上接收 `commit` 事件，调用 `WSProperty::Apply` 更新折线宽度。连接由示例控制器持有，销毁时自动解绑。
 
 ## 预编译依赖
 
 Windows 和 Linux 均在编译所需配置后安装。每个操作系统、架构及编译配置使用各自的库目录。不同主版本放到不同安装前缀。同一架构的完整界面版和仅核心版也应分别安装，以免后一份导出覆盖前一份。
 
 ```sh
-cmake --install build/linux --prefix /opt/deps/nim-2
-cmake -S examples/SDK -B build/consumer -DCMAKE_PREFIX_PATH=/opt/deps/nim-2
+cmake --install build/linux --prefix /opt/deps/nim-3
+cmake -S examples/SDK -B build/consumer -DCMAKE_PREFIX_PATH=/opt/deps/nim-3
 cmake --build build/consumer
 ```
 
@@ -53,10 +53,70 @@ cmake --build build/consumer
 | `lib/cmake/Nim` | 可移动的 CMake 配置、目标和资源函数 |
 | `share/Nim` | 版本记录与接入说明 |
 
-## 应用侧 CMake
+## 统一应用入口
+
+独立接入时在 CMake 中声明源码与资源目录。该函数在 Windows 使用 GUI 子系统，链接器从标准 `main` 进入。Linux 使用相同的入口和源文件。函数自动链接 `Nim::UI` 并为预编译 SDK 复制运行依赖。
 
 ```cmake
-find_package(Nim 2 CONFIG REQUIRED COMPONENTS Core UI)
+find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core UI)
+nim_add_application(my_app SOURCES main.cpp RESOURCES resources)
+```
+
+以下示例使用 `examples/SDK/resources` 中的主题和布局。应用的控制器、连接和定时器要存活到消息循环退出。
+
+```cpp
+#include <duilib/Widgets/WSControls.h>
+#include "NimEmbeddedResources.h"
+
+int main()
+{
+    WSApplication app;
+    WSWindow window(L"NIM SDK");
+    if (!app.Initialize(NimEmbeddedResources::bytes, sizeof(NimEmbeddedResources::bytes),
+                        NimEmbeddedResources::sha256) || !window.Load(L"layout.xml"))
+    {
+        return 1;
+    }
+
+    WSConnection committed;
+    return app.Run(window, [&](WSWindow& ui)
+    {
+        auto chart = ui.Find<WSChart>(L"chart");
+        auto width = ui.Find<WSSpinBox>(L"lineWidth");
+        if (!chart || !width)
+        {
+            app.Quit(1);
+            return;
+        }
+        committed = width->OnEvent(L"commit", [chart](WSEvent& event)
+        {
+            if (event.change)
+            {
+                WSProperty::Apply(*chart, L"linewidth", event.change->value);
+            }
+        });
+    });
+}
+```
+
+### 生命周期与线程
+
+- 在 UI 线程创建应用和主窗口。`Initialize` 保存内嵌资源，`Load` 记录布局名，`Run` 打开资源并创建窗口。XML 解析和控件绑定发生在此阶段。初始化失败时可读 `LastError()`。
+- 窗口的就绪回调内可通过 `Find<T>` 获取控件，`Focus` 请求焦点，`Screen()` 查询当前屏幕和缩放，`Handle()` 获取原生标识。`Open(layout, title, ready, modal)` 创建非阻塞子窗口，最后一个参数为 true 时禁用父窗口输入，子窗口关闭后恢复。主窗口关闭会终止循环并清理子窗口。
+- 回调内先取得 `auto queue = ui.Dispatcher();`，再按值交给工作线程。工作线程使用 `queue.Post(task)` 或 `queue.After(delay, task)` 回到 UI 线程，投递失败返回 false。操作窗口和控件都在 UI 线程进行。界面对象可能提前销毁，异步任务优先捕获弱引用。
+- `ui.Post(callback)` 在调用前重新检查窗口存活状态。`WSTimer::Start(queue, interval, task)` 使用毫秒间隔。调用 `Stop()` 或销毁定时器可取消后续触发。也可直接保存 `queue.Repeat` 返回的连接。已经执行中的回调会正常返回。
+- `app.ReadResource(L"themes/default/layout.xml")` 在运行期读取资源原始字节。语言文件、图片和字体同样使用相对于资源根目录的路径，建议使用完全一致的大小写。读取失败返回空数组。单文件上限为 64 MiB，Linux 布局 XML 上限为 4 MiB。
+
+### 屏幕与坐标
+
+`WSScreen::pixels` 使用桌面物理像素，`scale` 表示每个界面逻辑像素对应的设备像素数。鼠标坐标使用 `Logical`，绘制矩形使用 `ToPixels`，相邻矩形共享转换后的边界。屏幕和窗口客户区使用不同原点，手动换算前需先转换到客户区。
+
+Windows 接收窗口级 DPI 消息，调整窗口、布局、字形和命中范围。Linux 编译时检测 X11 与 XRandR 1.5 开发包。可选安装 `libx11-dev` 和 `libxrandr-dev` 后重新配置。按窗口与显示器的重叠面积选择显示器，优先采用显式 `NIM_UI_SCALE`，其次读取可用的 Xft DPI，然后使用显示器尺寸估算。缺少扩展或有效数据时回退到默认比例。XWayland 和虚拟屏幕可能只提供统一的桌面比例。
+
+## 已有应用目标的接入方法
+
+```cmake
+find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core UI)
 target_link_libraries(my_app PRIVATE Nim::UI)
 nim_copy_runtime(my_app)
 nim_embed_resources(my_app "ui")
@@ -67,7 +127,7 @@ nim_embed_resources(my_app "ui")
 只需要核心功能时以 `-DNIM_BUILD_UI=OFF` 配置 NIM，使用以下方式接入。
 
 ```cmake
-find_package(Nim 2 CONFIG REQUIRED COMPONENTS Core)
+find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core)
 target_link_libraries(my_tool PRIVATE Nim::Core)
 nim_copy_runtime(my_tool Core)
 ```
@@ -83,9 +143,17 @@ cmake --build build/consumer-core --target NimConsumer
 
 ## 兼容约定
 
-- 当前版本为 2.0.0，ABI 主版本为 2。控件基类、虚函数表及委托布局已经变化。升级旧工程时同步更新头文件、导入库和运行库，重新编译应用及所有插件。原有 XML 标签、`changed`、`Subscribe`、`WSWidget::Create` 和 `Nim::UI` 保留。
-- Linux 的共享库使用 `.so.2` 加载名。Windows 保留原 DLL 名，文件属性记录产品版本。安装同一套 SDK 的全部运行库，避免搜索路径里混入其他版本。
+- 当前版本为 3.0.0，ABI 主版本为 3。本版调整了控件基类、文本编辑、图表和数据模型的对象布局。升级旧工程时同步更新头文件、导入库和运行库，重新编译应用及所有插件。原有 XML 标签、`changed`、`Subscribe`、`WSWidget::Create` 和 `Nim::UI` 保留。
+- Linux 的共享库使用 `.so.3` 加载名。Windows 保留原 DLL 名，文件属性记录产品版本。安装同一套 SDK 的全部运行库，避免搜索路径里混入其他版本。
 - `NimVersion::Runtime()` 返回已加载的核心库版本。`NimVersion::Compatible()` 检查核心库 ABI 主版本和最低次版本。它不能判断编译器、标准库、运行时或其他 DLL 是否兼容。
 - Windows 消费端使用与库兼容的 MSVC 工具链、架构和动态 CRT。Debug 对应 `/MDd`，Release 对应 `/MD`。Linux 的编译器、libstdc++ ABI 和目标系统运行库需要匹配。跨模块传递标准库对象时尤需保持一致。
 - 后续若改变已导出类的对象大小、虚表、导出签名或所有权约定，应更新 ABI 主版本。新增保持二进制兼容的接口可增加次版本。修订版本用于兼容性修复。
 - 对外头文件在 `cmake/NimPublicHeaders.cmake` 维护。调整公共 API 时同时更新其编译依赖、独立示例和变更说明。
+
+
+### 从 2.x 升级
+
+1. 让构建目录和安装前缀与 2.x 分开。升级 `find_package` 的主版本，更新应用、插件使用的全套头文件与动态库，删除应用部署目录中混入的旧副本并重新编译。
+2. 保留现有平台宿主，或参考 `examples/SDK/WSMain.cpp` 切到统一入口。使用 `nim_add_application` 时不要重复添加 `wWinMain`、编译同一目录的资源或重复启动原生消息循环。
+3. `NimVersion::Build()` 返回核心库的操作系统、架构、编译配置、编译器和功能位。应用启动时 `WSApplication::IncompatibleModule()` 返回第一个不匹配的模块名称，成功返回空指针。它校验已加载模块的完整版本、构建配置与功能组合。只使用旧宿主时也可主动调用该接口。若操作系统加载动态库时即缺少必要的符号，应用代码还没有机会报告错误。
+4. 新增的应用、窗口、文本历史和图表数据使用独立实现对象。新增公共接口以向后兼容为优先，弃用入口使用 `NIM_DEPRECATED("替代方法")` 标注，并在变更记录中列出迁移方法。移除旧入口、调整已导出对象布局或虚函数签名时提升 ABI 主版本。

@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "duilib/Portable/Desktop.h"
+#include "duilib/Widgets/WSApplication.h"
 #include "duilib/Platform/RenderTarget.h"
 #include "runtime/Dispatcher.h"
 #include <xcb/xcb.h>
@@ -17,6 +18,21 @@ class NimX11Window final : private WSRenderTarget
     NimX11Window(const NimX11Window&) = delete;
     NimX11Window& operator=(const NimX11Window&) = delete;
     void Show(const std::wstring& title);
+    void Create(const std::wstring& title, uintptr_t owner, bool modal);
+    void Map();
+    void RequestClose();
+    void Block(bool value);
+    bool Service();
+    bool Alive() const
+    {
+        return id_ && !closed_;
+    }
+    uintptr_t Handle() const
+    {
+        return id_;
+    }
+    WSScreen Screen() const;
+    std::function<void()> onClosed;
 
   private:
     NimDispatcher& dispatcher_;
@@ -27,10 +43,16 @@ class NimX11Window final : private WSRenderTarget
     xcb_window_t id_ = 0;
     xcb_atom_t protocols_{}, close_{}, clipboard_{}, utf8_{}, targets_{}, selection_{};
     int screenIndex_ = 0, fd_ = -1, w_ = 0, h_ = 0;
-    double scale_ = 1;
+    double scale_ = 1, fixedScale_ = 0;
+    WSScreen display_;
+    std::vector<WSScreen> monitors_;
+    void UpdateMonitor(bool reload);
+    void UpdateLimits();
     std::unique_ptr<WSWindowSurface> surface_;
     std::unique_ptr<WSWindowSurface> candidate_;
     std::unique_ptr<WSWindowSurface> pending_;
+    bool managed_ = false;
+    int blocked_ = 0;
     bool active_ = false, maximized_ = false, closed_ = false;
     int rootX_ = 0, rootY_ = 0;
     uint32_t lastClick_ = 0;
@@ -81,6 +103,8 @@ class NimX11Window final : private WSRenderTarget
     void Paste(xcb_selection_notify_event_t& event);
     bool Frame();
     bool tickPending_ = false;
+    NimRect lastCaret_{};
+    bool lastEditing_ = false;
     std::shared_ptr<int> lifetime_ = std::make_shared<int>(0);
     void Event(xcb_generic_event_t& event);
 };

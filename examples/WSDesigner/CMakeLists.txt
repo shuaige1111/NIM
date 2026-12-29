@@ -1,13 +1,13 @@
-﻿if(WIN32)
-    add_executable(WSDesigner WIN32 WSMainWin32.cpp WSXmlWin32.cpp)
-    target_compile_options(WSDesigner PRIVATE /utf-8 /EHsc /wd4251)
-    target_link_libraries(WSDesigner PRIVATE ole32 comctl32 xmllite shlwapi shell32)
+﻿nim_add_application(WSDesigner
+    SOURCES WSMain.cpp WSDesigner.cpp WSDesignerXml.cpp WSDesignerCatalog.cpp
+            WSDesignerProperties.cpp WSDesignerTable.cpp WSDesignerCanvas.cpp WSDesignerLayout.cpp
+    RESOURCES resources)
+if(WIN32)
+    target_sources(WSDesigner PRIVATE WSXmlWin32.cpp)
+    target_compile_options(WSDesigner PRIVATE /wd4251)
+    target_link_libraries(WSDesigner PRIVATE ole32 xmllite shlwapi)
 else()
     find_package(LibXml2 REQUIRED)
-    add_executable(WSDesigner WSMainLinux.cpp WSXmlLinux.cpp)
+    target_sources(WSDesigner PRIVATE WSXmlLinux.cpp)
     target_link_libraries(WSDesigner PRIVATE LibXml2::LibXml2)
 endif()
-target_sources(WSDesigner PRIVATE WSDesigner.cpp WSDesignerXml.cpp WSDesignerCatalog.cpp
-    WSDesignerProperties.cpp WSDesignerCanvas.cpp WSDesignerTable.cpp WSDesignerLayout.cpp)
-target_link_libraries(WSDesigner PRIVATE Nim::UI)
-nim_embed_resources(WSDesigner "${CMAKE_CURRENT_SOURCE_DIR}/resources")

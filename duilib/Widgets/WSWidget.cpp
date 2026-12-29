@@ -235,6 +235,30 @@ void WSWidget::Paint(NimCanvas& p, bool hot, bool focused, bool enabled)
     {
         return;
     }
+    // auto 只在拿到实际绘图上下文后测量。尺寸未变时不请求下一轮布局。
+    if (Get(L"layoutwidth") == L"auto" || Get(L"layoutheight") == L"auto" || Get(L"width") == L"auto" ||
+        Get(L"height") == L"auto")
+    {
+        const auto& label = text.empty() ? Get(L"placeholder") : text;
+        int width = 0, rows = 1;
+        size_t start = 0;
+        for (size_t i = 0; i <= label.size(); ++i)
+        {
+            if (i == label.size() || label[i] == L'\n')
+            {
+                width = std::max(width, p.Width(label.substr(start, i - start), theme.font));
+                rows += i < label.size() ? 1 : 0;
+                start = i + 1;
+            }
+        }
+        width += theme.gap * 2 + (!Get(L"icon").empty() ? theme.row : 0);
+        int height = std::max(theme.row, rows * (theme.font + 4) + theme.gap * 2);
+        if (width != contentSize_.w || height != contentSize_.h)
+        {
+            contentSize_ = {0, 0, width, height};
+            InvalidateMeasure();
+        }
+    }
     hot_ = hot;
     focused_ = focused;
     enabled_ = enabled && Flag(L"enabled", true) && (!command_ || command_->Enabled());

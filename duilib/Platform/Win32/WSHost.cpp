@@ -1,5 +1,9 @@
 ﻿#include "StdAfx.h"
 #include "WSHost.h"
+#include "duilib/Widgets/WSText.h"
+#include <imm.h>
+#include "WSDpiScope.h"
+#include "duilib/Widgets/WSApplication.h"
 #include "duilib/Widgets/WSCanvasEditor.h"
 #include "duilib/Widgets/WSOverlay.h"
 #include <windowsx.h>
@@ -302,7 +306,7 @@ void WSHost::ArrangeSlots()
     FinishAttributes();
     arrange_ = false;
     auto r = GetPos();
-    double scale = std::max(1u, ui::DpiManager::GetInstance()->GetScale()) / 100.;
+    double scale = WSDpiScope::Dpi(GetWindow() ? GetWindow()->GetHWND() : nullptr) / 96.;
     auto* ancestor = GetParent();
     while (ancestor && !dynamic_cast<WSHost*>(ancestor))
     {
@@ -372,7 +376,8 @@ void WSHost::ArrangeSlots()
             child->SetInternVisible(show);
         }
         auto before = child->GetPos();
-        if (show && (!wasVisible || !::EqualRect(&target, &before)))
+        const auto* host = dynamic_cast<WSHost*>(child);
+        if (show && (!wasVisible || !::EqualRect(&target, &before) || (host && host->Widget()->scale != scale)))
         {
             child->SetPos(target);
         }
@@ -448,6 +453,33 @@ std::wstring WSHost::PasteText(HWND window)
     return s;
 }
 
+// 候选窗跟随实际光标，单元格、普通输入框和多行编辑器共享这条路径。
+void WSHost::PositionInputMethod()
+{
+    if (!widget_->AcceptsText() || !GetWindow())
+    {
+        return;
+    }
+    const HWND hwnd = GetWindow()->GetHWND();
+    const auto context = ::ImmGetContext(hwnd);
+    if (!context)
+    {
+        return;
+    }
+    const WSScreen screen{{}, widget_->scale};
+    auto box = screen.ToPixels(WSInputMethod::Caret(*widget_));
+    auto scroll = GetScrollOffset();
+    COMPOSITIONFORM composition{};
+    composition.dwStyle = CFS_POINT;
+    composition.ptCurrentPos = {box.x - scroll.x, box.y - scroll.y};
+    ::ImmSetCompositionWindow(context, &composition);
+    CANDIDATEFORM candidates{};
+    candidates.dwStyle = CFS_CANDIDATEPOS;
+    candidates.ptCurrentPos = {box.x - scroll.x, box.Bottom() - scroll.y};
+    ::ImmSetCandidateWindow(context, &candidates);
+    ::ImmReleaseContext(hwnd, context);
+}
+
 void WSHost::HandleMessage(ui::EventArgs& e)
 {
     if (!IsVisible() || !IsEnabled())
@@ -462,8 +494,9 @@ void WSHost::HandleMessage(ui::EventArgs& e)
     auto offset = GetScrollOffset();
     pt.x += offset.x;
     pt.y += offset.y;
-    input.x = int(std::floor((pt.x + .5) / w->scale));
-    input.y = int(std::floor((pt.y + .5) / w->scale));
+    const WSScreen screen{{}, w->scale};
+    input.x = screen.Logical(pt.x);
+    input.y = screen.Logical(pt.y);
     input.ctrl = ::GetKeyState(VK_CONTROL) < 0;
     input.shift = ::GetKeyState(VK_SHIFT) < 0;
     switch (e.Type)
@@ -493,7 +526,11 @@ void WSHost::HandleMessage(ui::EventArgs& e)
     case ui::kEventSetFocus:
         w->SetFocused(true);
         return;
+    case ui::kEventImeStartComposition:
+        PositionInputMethod();
+        return;
     case ui::kEventKillFocus:
+        highSurrogate_ = 0;
         w->SetFocused(false);
         return;
     case ui::kEventChar:
@@ -501,7 +538,21 @@ void WSHost::HandleMessage(ui::EventArgs& e)
         {
             return;
         }
-        input.text.assign(1, wchar_t(e.chKey));
+        if (e.chKey >= 0xd800 && e.chKey <= 0xdbff)
+        {
+            highSurrogate_ = wchar_t(e.chKey);
+            return;
+        }
+        if (e.chKey >= 0xdc00 && e.chKey <= 0xdfff)
+        {
+            if (!highSurrogate_)
+            {
+                return;
+            }
+            input.text += highSurrogate_;
+        }
+        highSurrogate_ = 0;
+        input.text += wchar_t(e.chKey);
         break;
     case ui::kEventKeyDown:
         switch (e.chKey)
@@ -544,6 +595,12 @@ void WSHost::HandleMessage(ui::EventArgs& e)
             if (input.ctrl)
             {
                 input.key = e.chKey == 'Y' || input.shift ? K::Redo : K::Undo;
+            }
+            break;
+        case 'X':
+            if (input.ctrl)
+            {
+                input.key = K::Cut;
             }
             break;
         case 'C':
@@ -701,9 +758,9 @@ bool WSHost::RouteWindow(HWND hwnd, UINT message, WPARAM key, LPARAM data)
         default:
             return false;
         }
-        double ratio = 100. / std::max(1u, ui::DpiManager::GetInstance()->GetScale());
-        event.x = int(std::floor((pt.x + .5) * ratio));
-        event.y = int(std::floor((pt.y + .5) * ratio));
+        const WSScreen screen{{}, WSDpiScope::Dpi(hwnd) / 96.};
+        event.x = screen.Logical(pt.x);
+        event.y = screen.Logical(pt.y);
     }
     if (WSOverlay::Route(window, event) || WSInspector::Route(window, event))
     {
@@ -721,7 +778,7 @@ void WSHost::DrawOverlays(HWND hwnd, ui::IRenderContext* context, const ui::UiRe
     {
         return;
     }
-    float scale = std::max(1u, ui::DpiManager::GetInstance()->GetScale()) / 100.f;
+    float scale = WSDpiScope::Dpi(hwnd) / 96.f;
     NimRect client{0, 0, int(bounds.GetWidth() / scale), int(bounds.GetHeight() / scale)};
     auto draw = [&](NimCanvas& p)
     {

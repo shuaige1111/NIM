@@ -553,6 +553,10 @@ bool WSMetadata::Validate(const std::wstring& tag, const std::wstring& key, cons
     {
         return true;
     }
+    if ((key == L"layoutwidth" || key == L"layoutheight") && value == L"auto")
+    {
+        return true;
+    }
     if ((key == L"width" || key == L"height") && (value == L"stretch" || value == L"auto"))
     {
         return true;

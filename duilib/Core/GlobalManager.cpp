@@ -27,6 +27,8 @@ void GlobalManager::FontDeleter::operator()(TFontInfo* font) const noexcept
 }
 
 std::map<std::wstring, GlobalManager::FontPtr> GlobalManager::m_mCustomFonts;
+std::map<std::pair<std::wstring, UINT>, GlobalManager::FontPtr> GlobalManager::scaledFonts_;
+std::map<std::wstring, int> GlobalManager::logicalFontSizes_;
 std::wstring GlobalManager::m_sDefaultFontId;
 
 short GlobalManager::m_H = 180;
@@ -343,7 +345,8 @@ HFONT GlobalManager::AddFont(const std::wstring& strFontId, const std::wstring& 
 	}
 	_tcscpy_s(lf.lfFaceName, fontName.c_str());
 	lf.lfCharSet = DEFAULT_CHARSET;
-	lf.lfHeight = -DpiManager::GetInstance()->ScaleInt(nSize);
+	const int logicalSize = nSize;
+    lf.lfHeight = -DpiManager::GetInstance()->ScaleInt(nSize);
 	if (bBold) lf.lfWeight += FW_BOLD;
 	if (bUnderline) lf.lfUnderline = TRUE;
 	if (bItalic) lf.lfItalic = TRUE;
@@ -361,6 +364,7 @@ HFONT GlobalManager::AddFont(const std::wstring& strFontId, const std::wstring& 
 	::ZeroMemory(&pFontInfo->tm, sizeof(pFontInfo->tm));
 
 	m_mCustomFonts.emplace(strNewFontId, std::move(pFontInfo));
+    logicalFontSizes_[strNewFontId] = logicalSize;
 
 	if (bDefault || m_sDefaultFontId.empty()) m_sDefaultFontId = strNewFontId;
 
@@ -369,13 +373,46 @@ HFONT GlobalManager::AddFont(const std::wstring& strFontId, const std::wstring& 
 
 TFontInfo* GlobalManager::GetTFontInfo(const std::wstring& strFontId)
 {
-	// 宿主可以只提供默认字体，扩展控件没有对应的字号时回退到它。
-	auto it = m_mCustomFonts.find(strFontId.empty() ? m_sDefaultFontId : strFontId);
-	if (it == m_mCustomFonts.end()) it = m_mCustomFonts.find(m_sDefaultFontId);
-	if (it != m_mCustomFonts.end()) return it->second.get();
-	static TFontInfo fallback{};
-	fallback.hFont = static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
-	return &fallback;
+    auto it = m_mCustomFonts.find(strFontId.empty() ? m_sDefaultFontId : strFontId);
+    if (it == m_mCustomFonts.end())
+    {
+        it = m_mCustomFonts.find(m_sDefaultFontId);
+    }
+    if (it == m_mCustomFonts.end())
+    {
+        static TFontInfo fallback{};
+        fallback.hFont = static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
+        return &fallback;
+    }
+    // 同一字体在不同屏幕分别缓存。不能为了一个窗口缩放就替换其他窗口的字体。
+    auto* original = it->second.get();
+    const UINT scale = DpiManager::GetInstance()->GetScale();
+    const int size = ::MulDiv(logicalFontSizes_.at(it->first), scale, 100);
+    if (size == original->iSize)
+    {
+        return original;
+    }
+    auto key = std::make_pair(it->first, scale);
+    auto cached = scaledFonts_.find(key);
+    if (cached != scaledFonts_.end())
+    {
+        return cached->second.get();
+    }
+    LOGFONT font{};
+    if (!::GetObject(original->hFont, sizeof(font), &font))
+    {
+        return original;
+    }
+    font.lfHeight = -size;
+    FontPtr copy(new TFontInfo(*original));
+    copy->hFont = ::CreateFontIndirect(&font);
+    if (!copy->hFont)
+    {
+        return original;
+    }
+    copy->iSize = size;
+    copy->tm = {};
+    return scaledFonts_.emplace(std::move(key), std::move(copy)).first->second.get();
 }
 
 HFONT GlobalManager::GetFont(const std::wstring& strFontId)
@@ -410,6 +447,21 @@ TFontInfo* GlobalManager::GetFontInfo(const std::wstring& strFontId, HDC hDcPain
 
 TFontInfo* GlobalManager::GetFontInfo(HFONT hFont, HDC hDcPaint)
 {
+    for (const auto& item : scaledFonts_)
+    {
+        auto* info = item.second.get();
+        if (info->hFont == hFont)
+        {
+            if (!info->tm.tmHeight)
+            {
+                auto previous = ::SelectObject(hDcPaint, hFont);
+                ::GetTextMetrics(hDcPaint, &info->tm);
+                ::SelectObject(hDcPaint, previous);
+            }
+            return info;
+        }
+    }
+
 	for (const auto& entry : m_mCustomFonts) {
 		auto* pFontInfo = entry.second.get();
 		if (pFontInfo->hFont == hFont) {
@@ -428,6 +480,13 @@ TFontInfo* GlobalManager::GetFontInfo(HFONT hFont, HDC hDcPaint)
 
 bool GlobalManager::FindFont(HFONT hFont)
 {
+    for (const auto& item : scaledFonts_)
+    {
+        if (item.second->hFont == hFont)
+        {
+            return true;
+        }
+    }
 	for (const auto& entry : m_mCustomFonts) {
 		auto* pFontInfo = entry.second.get();
 		if (pFontInfo->hFont == hFont)
@@ -449,7 +508,16 @@ bool GlobalManager::FindFont(const std::wstring& strFontName, int nSize, bool bB
 
 bool GlobalManager::RemoveFontAt(const std::wstring& strFontId)
 {
-	if (!m_mCustomFonts.erase(strFontId)) return false;
+	if (!m_mCustomFonts.erase(strFontId))
+    {
+        return false;
+    }
+    logicalFontSizes_.erase(strFontId);
+    auto it = scaledFonts_.lower_bound({strFontId, 0});
+    while (it != scaledFonts_.end() && it->first.first == strFontId)
+    {
+        it = scaledFonts_.erase(it);
+    }
 	if (m_sDefaultFontId == strFontId)
 		m_sDefaultFontId = m_mCustomFonts.empty() ? L"" : m_mCustomFonts.begin()->first;
 	return true;
@@ -457,6 +525,8 @@ bool GlobalManager::RemoveFontAt(const std::wstring& strFontId)
 
 void GlobalManager::RemoveAllFonts()
 {
+    scaledFonts_.clear();
+    logicalFontSizes_.clear();
 	m_mCustomFonts.clear();
 	m_sDefaultFontId.clear();
 }

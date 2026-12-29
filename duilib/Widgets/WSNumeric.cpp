@@ -1,4 +1,7 @@
 ﻿#include "WSNumeric.h"
+#include <iomanip>
+#include <limits>
+#include <sstream>
 
 void WSNumeric::Load()
 {
@@ -23,7 +26,10 @@ void WSNumeric::Load()
     precision_ = std::clamp(Integer(L"precision", digits), 0, 10);
     dragging_ = edit_ = -1;
     playing_ = false;
-    SetRange(Number(L"lower", Number(L"value", Relative() ? 0 : min_)), Number(L"upper", max_));
+    const double initial = Number(L"value", Relative() ? 0 : min_);
+    SetRange(Range() ? Number(L"lower", initial) : initial, Number(L"upper", max_));
+    resetLow_ = low_;
+    resetHigh_ = high_;
 }
 
 double WSNumeric::Snap(double v) const
@@ -43,6 +49,7 @@ void WSNumeric::SetRange(double a, double b)
 {
     high_ = Range() ? std::max(min_ + gap_, Snap(b)) : max_;
     low_ = std::min(Snap(a), Range() ? high_ - gap_ : max_);
+    StoreValues();
     Refresh();
 }
 
@@ -55,6 +62,33 @@ void WSNumeric::Commit(int part, double value)
     else
     {
         low_ = std::min(Snap(value), Range() ? high_ - gap_ : max_);
+    }
+    StoreValues();
+}
+
+// 当前值和双击复位值分别保存。回调读取的是当前值，显示精度不会截断实际数值。
+void WSNumeric::StoreValues()
+{
+    auto store = [this](const wchar_t* key, double number)
+    {
+        auto& current = props_[key];
+        if (Parse(current, std::numeric_limits<double>::quiet_NaN()) == number)
+        {
+            return;
+        }
+        std::wostringstream out;
+        out.imbue(std::locale::classic());
+        out << std::setprecision(std::numeric_limits<double>::max_digits10) << number;
+        current = out.str();
+    };
+    if (Range())
+    {
+        store(L"lower", low_);
+        store(L"upper", high_);
+    }
+    else
+    {
+        store(L"value", low_);
     }
 }
 
@@ -134,8 +168,14 @@ void WSNumeric::Draw(NimCanvas& p)
         NimRect f{left + 1, r.y + 2, w - 2, r.h - 4};
         p.Fill(f, theme.panel);
         p.Stroke(f, edit_ == i ? theme.accent : theme.line);
-        Label(p, f.Inset(2, 0),
-              edit_ == i ? buffer_ + L"│" : Format(i ? high_ : low_, precision_) + Get(L"unit"), theme.ink, 1);
+        if (edit_ == i)
+        {
+            inputCaret_ = line_.Draw(p, f.Inset(2, 0), buffer_, document_.cursor, theme, focused_, theme.ink);
+        }
+        else
+        {
+            Label(p, f.Inset(2, 0), Format(i ? high_ : low_, precision_) + Get(L"unit"), theme.ink, 1);
+        }
     }
 }
 
@@ -156,18 +196,9 @@ bool WSNumeric::EditKey(const WSInput& e)
     {
         FinishEdit();
     }
-    else if (e.key == WSKey::Back && !buffer_.empty())
+    else if (e.text.find_first_not_of(L"-+.0123456789") == std::wstring::npos)
     {
-        buffer_.pop_back();
-    }
-    else if (e.key == WSKey::SelectAll)
-    {
-        buffer_.clear();
-    }
-    else if (e.text.find_first_not_of(L"-+.0123456789") == std::wstring::npos &&
-             buffer_.size() + e.text.size() < 32)
-    {
-        buffer_ += e.text;
+        document_.Edit(buffer_, e, 32, copy);
     }
     return true;
 }
@@ -185,6 +216,7 @@ bool WSNumeric::BeginDrag(const WSInput& e)
             if (playing_ && low_ >= max_)
             {
                 low_ = min_;
+                StoreValues();
             }
             next_ = WSClock::now();
             Emit(playing_ ? L"play" : L"pause");
@@ -201,12 +233,14 @@ bool WSNumeric::BeginDrag(const WSInput& e)
     if (w > 0 && x >= r.w - w * (Range() ? 2 : 1))
     {
         part_ = edit_ = (Range() && x >= r.w - w) ? 1 : 0;
-        buffer_.clear();
+        document_.Reset();
+        buffer_ = Format(part_ ? high_ : low_, precision_);
+        document_.cursor.SelectAll(buffer_.size());
         return true;
     }
     if (e.type == WSType::Double)
     {
-        Load();
+        SetRange(resetLow_, resetHigh_);
         Notify(L"reset");
         return true;
     }
@@ -237,6 +271,7 @@ bool WSNumeric::UpdateDrag(const WSInput& e)
         if (Relative())
         {
             low_ = Snap(0);
+            StoreValues();
         }
         return true;
     }
@@ -250,6 +285,7 @@ bool WSNumeric::UpdateDrag(const WSInput& e)
                                       max_ - startHigh_);
             low_ = startLow_ + delta;
             high_ = startHigh_ + delta;
+            StoreValues();
         }
         else
         {
@@ -269,6 +305,7 @@ bool WSNumeric::Handle(const WSInput& e)
         {
             low_ = startLow_;
             high_ = startHigh_;
+            StoreValues();
             Notify(L"cancel");
         }
         dragging_ = edit_ = -1;
@@ -314,6 +351,7 @@ bool WSNumeric::Handle(const WSInput& e)
     if (Relative())
     {
         low_ = Snap(0);
+        StoreValues();
     }
     return true;
 }
@@ -339,11 +377,13 @@ bool WSNumeric::UpdateProperty(const std::wstring& key, const std::wstring&)
     if (key == L"value" || key == L"lower")
     {
         SetRange(Number(key, low_), high_);
+        resetLow_ = low_;
         return true;
     }
     if (key == L"upper")
     {
         SetRange(low_, Number(key, high_));
+        resetHigh_ = high_;
         return true;
     }
     return false;

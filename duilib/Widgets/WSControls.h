@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "WSText.h"
 #include "WSNumeric.h"
 #include "WSWorkspace.h"
 #include "WSActions.h"
@@ -10,6 +11,7 @@
 #include "WSFiles.h"
 #include "WSChart.h"
 #include "WSFoundation.h"
+#include "WSApplication.h"
 #include "WSMetadata.h"
 #include "WSEvent.h"
 #include "WSLayout.h"

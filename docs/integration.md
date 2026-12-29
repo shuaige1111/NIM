@@ -14,6 +14,10 @@ NIM 采用 C++17 和 CMake。仓库内的示例链接 `Nim::UI`，独立应用�
 
 Linux 优先使用系统开发包。需要 XIM 输入法支持时，可安装 `libxcb-imdkit-dev` 并启动输入法服务。若已将开发包解压到本地，可用 `NIM_LINUX_DEPS` 指定包含 `include` 和 `lib` 的目录。
 
+## 窗口入口
+
+新应用可直接使用 [统一应用入口](sdk.md#统一应用入口)。`WSApplication` 启动系统消息循环，`WSWindow` 创建窗口并查找控件，`WSDispatcher` 将工作线程结果投递给界面。下文的原生接口供需要直接管理平台窗口的应用使用。
+
 ## 选择和切换渲染器
 
 应用包含 [duilib/Portable/Renderer.h](../duilib/Portable/Renderer.h)，链接 `Nim::UI`。应用可以在初始化 UI 之前设置默认后端，也可以在控件事件中调用同一接口直接切换。窗口和控件实例继续使用，下一帧重新绘制。
@@ -70,12 +74,12 @@ cmake --install build/release --prefix D:/dependencies/nim
 
 ## 使用预编译 SDK
 
-[独立示例](../examples/SDK) 可直接使用构建目录下的 `nim-config` 或安装后的包配置。2.x 的 ABI 和升级步骤见 [SDK 接入与升级](sdk.md)。
+[独立示例](../examples/SDK) 可直接使用构建目录下的 `nim-config` 或安装后的包配置。3.x 的 ABI 和升级步骤见 [SDK 接入与升级](sdk.md)。
 
 将 `CMAKE_PREFIX_PATH` 设为安装前缀，或将 `Nim_DIR` 指向其下的 `lib/cmake/Nim`。应用目标已经存在时，可直接使用以下配置。
 
 ```cmake
-find_package(Nim 2 CONFIG REQUIRED COMPONENTS UI)
+find_package(Nim 3 CONFIG REQUIRED COMPONENTS UI)
 target_link_libraries(my_app PRIVATE Nim::UI)
 nim_copy_runtime(my_app)
 nim_embed_resources(my_app "${CMAKE_CURRENT_SOURCE_DIR}/ui")

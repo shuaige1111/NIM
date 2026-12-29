@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "WSWidget.h"
+#include "WSText.h"
 
 class WS_UI_API WSNumeric : public WSWidget
 {
@@ -54,6 +54,7 @@ class WS_UI_API WSNumeric : public WSWidget
         return tag == L"WSAdjustSlider";
     }
     void Commit(int part, double value);
+    void StoreValues();
     int FieldWidth() const;
     NimRect Track() const;
     double Snap(double value) const;
@@ -63,7 +64,10 @@ class WS_UI_API WSNumeric : public WSWidget
     double min_ = 0, max_ = 100, low_ = 0, high_ = 100, step_ = 1, gap_ = 0, startLow_ = 0, startHigh_ = 0;
     int dragging_ = -1, edit_ = -1, startX_ = 0, precision_ = 0, part_ = 0;
     bool playing_ = false;
+    WSTextDocument document_;
+    WSTextLayout line_;
     std::wstring buffer_;
+    double resetLow_ = 0, resetHigh_ = 100;
     WSClock::time_point next_{};
 };
 
@@ -121,8 +125,6 @@ class WS_UI_API WSSpinBox final : public WSNumeric
     void StepSpin(int direction);
     ButtonLayout layout_ = ButtonLayout::Sides;
     int repeat_ = 0;
-    bool replaceText_ = false;
-    size_t caret_ = 0;
 };
 
 class WS_UI_API WSTimeline final : public WSNumeric

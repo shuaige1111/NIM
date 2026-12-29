@@ -134,7 +134,8 @@ void WSEditor::PickDate(const WSInput& event)
     if (tag == L"WSCalendar")
     {
         text = value;
-        cursor_ = text.size();
+        document_.Reset(text.size());
+        props_[L"text"] = text;
         Commit();
         return;
     }
@@ -146,8 +147,9 @@ void WSEditor::PickDate(const WSInput& event)
     }
     text = std::min(rangeStart_, value) + L"~" + std::max(rangeStart_, value);
     rangeStart_.clear();
-    cursor_ = text.size();
-    replace_ = false;
+    document_.Reset(text.size());
+    props_[L"text"] = text;
+
     Commit();
 }
 
@@ -198,7 +200,8 @@ void WSEditor::PickTime(const WSInput& event)
     const size_t start = column * 3;
     const int next = (std::stoi(text.substr(start, 2)) + delta % limit + limit) % limit;
     text.replace(start, 2, (next < 10 ? L"0" : L"") + std::to_wstring(next));
-    cursor_ = text.size();
-    replace_ = false;
+    document_.Reset(text.size());
+    props_[L"text"] = text;
+
     Commit();
 }

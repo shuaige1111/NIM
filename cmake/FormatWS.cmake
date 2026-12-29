@@ -6,6 +6,8 @@ file(GLOB sources
     "${nim}/core/WS*.h"
     "${nim}/core/WS*.cpp"
     "${nim}/core/NimVersion.cpp"
+    "${nim}/core/NimBuild.cpp"
+    "${nim}/core/NimBuild.h"
     "${nim}/examples/SDK/*.cpp"
     "${nim}/examples/SDK/*.h"
     "${nim}/duilib/Control/WS*.h"

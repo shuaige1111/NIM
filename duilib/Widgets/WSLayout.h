@@ -13,6 +13,7 @@ struct WS_UI_API WSLayoutItem
     std::wstring alignX, alignY, anchors;
     static WSLayoutItem From(const WSWidget& child, NimRect available);
     NimRect Fit(NimRect allocation) const;
+    bool operator==(const WSLayoutItem& other) const;
 };
 
 class WS_UI_API WSLayout final

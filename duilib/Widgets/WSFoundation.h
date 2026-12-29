@@ -125,6 +125,10 @@ class WS_UI_API WSConnection final
     {
         Disconnect();
     }
+    bool Connected() const
+    {
+        return static_cast<bool>(disconnect_);
+    }
     void Disconnect()
     {
         std::function<void()> fn;

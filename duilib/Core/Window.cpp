@@ -2,6 +2,7 @@
 #include <shlwapi.h>
 #include <shellapi.h>
 #include "duilib/Platform/Win32/WSHost.h"
+#include "duilib/Platform/Win32/WSDpiScope.h"
 #include "duilib/Platform/Win32/WSWinRenderTarget.h"
 #include "duilib/Widgets/WSOverlay.h"
 
@@ -361,6 +362,7 @@ LRESULT CALLBACK Window::__WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             {
                 pThis->Unsubclass();
             }
+            ::RemovePropW(hWnd, L"Nim.WindowDpi");
             pThis->OnFinalMessage(hWnd);
             return lRes;
         }
@@ -368,6 +370,7 @@ LRESULT CALLBACK Window::__WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
 
     if (pThis != NULL)
     {
+        WSDpiScope scope(hWnd);
         return pThis->HandleMessage(uMsg, wParam, lParam);
     }
     else
@@ -401,12 +404,14 @@ LRESULT CALLBACK Window::__ControlProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPAR
             }
             ::SetProp(hWnd, _T("WndX"), NULL);
             pThis->m_hWnd = NULL;
+            ::RemovePropW(hWnd, L"Nim.WindowDpi");
             pThis->OnFinalMessage(hWnd);
             return lRes;
         }
     }
     if (pThis != NULL)
     {
+        WSDpiScope scope(hWnd);
         return pThis->HandleMessage(uMsg, wParam, lParam);
     }
     else

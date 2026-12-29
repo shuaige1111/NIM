@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "WSText.h"
 #include "WSModel.h"
 
 class WS_UI_API WSTable : public WSWidget
@@ -65,6 +66,7 @@ class WS_UI_API WSTable : public WSWidget
     }
     void LoadColumnLayout();
     void SyncModel();
+    void ApplyModelChange(const WSModelChange& change);
     void SyncSelection();
     void SelectRecord(bool extend);
     WSItemDelegate Delegate(int row, int column) const;
@@ -79,8 +81,8 @@ class WS_UI_API WSTable : public WSWidget
     std::vector<int> order_, widths_;
     std::set<int> checked_, locked_, folded_;
     std::wstring filter_, buffer_, originalText_;
-    size_t cursor_ = 0;
-    bool replace_ = false;
+    WSTextDocument document_;
+    WSTextLayout line_;
     bool EditKey(const WSInput& e);
     bool StepCell(int direction);
     int SpinHit(int row, int column, const WSInput& e) const;

@@ -6,6 +6,19 @@
 
 WSConnection WSAbstractItemModel::Observe(std::function<void()> handler)
 {
+    if (!handler)
+    {
+        return {};
+    }
+    return ObserveChanges(
+        [handler = std::move(handler)](const WSModelChange&)
+        {
+            handler();
+        });
+}
+
+WSConnection WSAbstractItemModel::ObserveChanges(std::function<void(const WSModelChange&)> handler)
+{
     auto weak = weak_from_this();
     if (weak.expired() || !handler)
     {
@@ -23,14 +36,14 @@ WSConnection WSAbstractItemModel::Observe(std::function<void()> handler)
         });
 }
 
-void WSAbstractItemModel::Changed()
+void WSAbstractItemModel::Changed(const WSModelChange& change)
 {
     auto listeners = listeners_;
     for (auto& pair : listeners)
     {
         if (listeners_.count(pair.first))
         {
-            pair.second();
+            pair.second(change);
         }
     }
 }
@@ -69,8 +82,11 @@ bool WSTableModel::Edit(size_t index, size_t column, const std::wstring& value)
     {
         return false;
     }
-    rows_[index].cells[column] = value;
-    Changed();
+    if (rows_[index].cells[column] != value)
+    {
+        rows_[index].cells[column] = value;
+        Changed({WSModelChange::Kind::Cells, index, index, column, column});
+    }
     return true;
 }
 
@@ -103,7 +119,7 @@ bool WSTableModel::Append(WSRecord row)
     }
     lookup_[row.id] = rows_.size();
     rows_.push_back(std::move(row));
-    Changed();
+    Changed({WSModelChange::Kind::Insert, rows_.size() - 1, rows_.size() - 1});
     return true;
 }
 
@@ -114,9 +130,18 @@ bool WSTableModel::Remove(const std::wstring& id)
     {
         return false;
     }
-    auto next = rows_;
-    next.erase(next.begin() + n);
-    return Reset(std::move(next));
+    if (n + 1 < int(rows_.size()) && rows_[n + 1].depth > (n == 0 ? 0 : rows_[n - 1].depth + 1))
+    {
+        return false;
+    }
+    lookup_.erase(id);
+    rows_.erase(rows_.begin() + n);
+    for (size_t i = size_t(n); i < rows_.size(); ++i)
+    {
+        lookup_[rows_[i].id] = i;
+    }
+    Changed({WSModelChange::Kind::Remove, size_t(n), size_t(n)});
+    return true;
 }
 
 bool WSTreeModel::AddChild(const std::wstring& parent, WSRecord row)
@@ -180,10 +205,42 @@ void WSSortFilterModel::Source(const std::shared_ptr<WSAbstractItemModel>& sourc
     source_ = source;
     if (source_)
     {
-        observer_ = source_->Observe(
-            [this]
+        observer_ = source_->ObserveChanges(
+            [this](const WSModelChange& change)
             {
-                Rebuild();
+                // 未触及排序、筛选列时只转换行号，不重新扫描和排序数据源。
+                auto touches = [&](int column)
+                {
+                    return column >= 0 && size_t(column) >= change.firstColumn &&
+                           size_t(column) <= change.lastColumn;
+                };
+                if (change.kind != WSModelChange::Kind::Cells || touches(sort_) ||
+                    (!query_.empty() && (filter_ < 0 || touches(filter_))) || change.lastRow >= source_->Size())
+                {
+                    Rebuild();
+                    return;
+                }
+                if (sort_ < 0 && query_.empty())
+                {
+                    Changed(change);
+                    return;
+                }
+                auto region = change;
+                region.firstRow = index_.size();
+                region.lastRow = 0;
+                for (size_t i = change.firstRow; i <= change.lastRow; ++i)
+                {
+                    auto it = lookup_.find(source_->At(i).id);
+                    if (it != lookup_.end())
+                    {
+                        region.firstRow = std::min(region.firstRow, it->second);
+                        region.lastRow = std::max(region.lastRow, it->second);
+                    }
+                }
+                if (region.firstRow < index_.size())
+                {
+                    Changed(region);
+                }
             });
     }
     Rebuild();
@@ -352,11 +409,31 @@ bool WSTableModel::EditBatch(const std::vector<WSCellEdit>& edits)
             return false;
         }
     }
+    WSModelChange region;
     for (const auto& change : edits)
     {
-        rows_[change.row].cells[change.column] = change.value;
+        auto& cell = rows_[change.row].cells[change.column];
+        if (cell == change.value)
+        {
+            continue;
+        }
+        cell = change.value;
+        if (region.kind == WSModelChange::Kind::Reset)
+        {
+            region = {WSModelChange::Kind::Cells, change.row, change.row, change.column, change.column};
+        }
+        else
+        {
+            region.firstRow = std::min(region.firstRow, change.row);
+            region.lastRow = std::max(region.lastRow, change.row);
+            region.firstColumn = std::min(region.firstColumn, change.column);
+            region.lastColumn = std::max(region.lastColumn, change.column);
+        }
     }
-    Changed();
+    if (region.kind == WSModelChange::Kind::Cells)
+    {
+        Changed(region);
+    }
     return true;
 }
 

@@ -1,4 +1,5 @@
 ﻿#include "Scene.h"
+#include "duilib/Widgets/WSText.h"
 #include "duilib/Widgets/WSOverlay.h"
 #include <cmath>
 #include <stdexcept>
@@ -121,7 +122,11 @@ void NimScene::Arrange(int w, int h)
 
 NimRect NimScene::Cursor() const
 {
-    return focus_ ? focus_->rect : NimRect{};
+    if (focus_ && focus_->widget)
+    {
+        return WSInputMethod::Caret(*focus_->widget);
+    }
+    return focus_ ? focus_->rect.Inset(6, 2) : NimRect{};
 }
 
 int NimScene::CursorKind() const
@@ -693,6 +698,12 @@ void NimScene::Key(const NimInput& event)
             if (event.ctrl)
             {
                 input.key = W::SelectAll;
+            }
+            break;
+        case K::X:
+            if (event.ctrl)
+            {
+                input.key = W::Cut;
             }
             break;
         case K::C:

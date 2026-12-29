@@ -239,13 +239,26 @@ void WSDesigner::Select(int index)
 void WSDesigner::Update(bool keep)
 {
     std::vector<WSTable::WSRow> rows;
-    rootLayout_->Configure(page_.canvas);
+    if (!keep || rootLayout_->Properties() != page_.canvas)
+    {
+        rootLayout_->Configure(page_.canvas);
+    }
     selection_.clear();
     destination_ = -2;
     boxing_ = false;
     children_.assign(page_.items.size() + 1, {});
     rectangles_.assign(page_.items.size(), {});
     order_.clear();
+    // 在设计模式中按对象名复用控件。离开交互预览时重新载入设计值。
+    std::map<std::wstring, Props> nextProperties;
+    std::map<std::wstring, std::shared_ptr<WSWidget>> reusable;
+    if (keep && mode_ == 0)
+    {
+        for (auto& control : preview_)
+        {
+            reusable.emplace(control->Get(L"name"), control);
+        }
+    }
     preview_.clear();
     inline_ = {};
     grab_ = over_ = -1;
@@ -263,17 +276,27 @@ void WSDesigner::Update(bool keep)
                                ? Definition(item.props.at(L"layout")).label
                                : Definition(item.tag).label;
         rows.push_back({std::wstring(depth * 3, L' ') + item.props.at(L"name") + L"  ·  " + label});
-        auto control = WSWidget::Create(item.tag);
+        auto found = reusable.find(item.props.at(L"name"));
+        auto control = found != reusable.end() && found->second->tag == item.tag ? found->second
+                                                                                 : WSWidget::Create(item.tag);
         if (!control)
         {
             control = WSWidget::Create(item.tag == L"Button" ? L"WSButton" : L"WSRenderView");
         }
         auto props = item.props;
         props[L"defer"] = L"true";
-        control->Configure(std::move(props));
+        // 运行期可能补充默认属性，只比较原始设计值，避免重复配置同一对象。
+        auto entry = previewProperties_.find(item.props.at(L"name"));
+        if (found == reusable.end() || found->second != control || entry == previewProperties_.end() ||
+            entry->second != props)
+        {
+            control->Configure(props);
+        }
+        nextProperties.emplace(item.props.at(L"name"), std::move(props));
         control->SetEventParent(item.parent < 0 ? rootLayout_ : preview_[item.parent]);
         preview_.push_back(std::move(control));
     }
+    previewProperties_.swap(nextProperties);
     Get<WSGridEx>(L"tree")->SetRows(std::move(rows));
     if (keep)
     {

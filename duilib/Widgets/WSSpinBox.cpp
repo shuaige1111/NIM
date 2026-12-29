@@ -93,27 +93,14 @@ void WSSpinBox::Draw(NimCanvas& p)
         return;
     }
     std::wstring number = edit_ < 0 ? Format(low_, precision_) + Get(L"unit") : buffer_;
-    int offset = 0;
-    if (edit_ >= 0 && replaceText_)
+    if (edit_ >= 0)
     {
-        p.Fill(field.Inset(0, 3), theme.tint);
-    }
-    if (edit_ >= 0 && !replaceText_)
-    {
-        number.insert(std::min(caret_, number.size()), L"│");
-        offset = std::max(0, p.Width(number.substr(0, caret_ + 1), theme.font) + 3 - field.w);
-    }
-    p.Save(field);
-    if (!right && edit_ < 0)
-    {
-        Label(p, field, number, theme.ink, 1);
+        inputCaret_ = line_.Draw(p, field, buffer_, document_.cursor, theme, focused_, theme.ink);
     }
     else
     {
-        Label(p, {field.x - offset, field.y, std::max(field.w, p.Width(number, theme.font) + 6), field.h},
-              number);
+        Label(p, field, number, theme.ink, right ? 0 : 1);
     }
-    p.Restore();
 }
 
 // 在输入过程中点箭头，以当前输入为起点，只发出一次最终值通知。
@@ -174,9 +161,17 @@ bool WSSpinBox::Handle(const WSInput& e)
         {
             buffer_ = Format(low_, precision_);
             edit_ = part_ = 0;
+            document_.Reset();
+            document_.cursor.SelectAll(buffer_.size());
         }
-        caret_ = buffer_.size();
-        replaceText_ = true;
+        else if (e.type == WSType::Double)
+        {
+            document_.cursor.SelectAll(buffer_.size());
+        }
+        else
+        {
+            document_.cursor.Move(std::min(buffer_.size(), line_.Hit(e.x)), e.shift);
+        }
         return true;
     }
     if (e.type == WSType::Wheel || e.key == WSKey::Up || e.key == WSKey::Down)
@@ -193,7 +188,7 @@ bool WSSpinBox::Handle(const WSInput& e)
     {
         return false;
     }
-    if (e.key == WSKey::Copy && copy)
+    if (e.key == WSKey::Copy && copy && edit_ < 0)
     {
         copy(edit_ >= 0 ? buffer_ : Format(low_, precision_));
         return true;
@@ -205,52 +200,13 @@ bool WSSpinBox::Handle(const WSInput& e)
             return false;
         }
         buffer_ = Format(low_, precision_);
-        caret_ = buffer_.size();
+        document_.Reset();
+        document_.cursor.SelectAll(buffer_.size());
         edit_ = part_ = 0;
-        replaceText_ = true;
     }
-    if (e.key == WSKey::SelectAll)
+    if (e.text.find_first_not_of(L"-+.0123456789") == std::wstring::npos)
     {
-        replaceText_ = true;
-    }
-    else if (e.key == WSKey::Home || e.key == WSKey::Left)
-    {
-        caret_ = e.key == WSKey::Home || replaceText_ || !caret_ ? 0 : caret_ - 1;
-        replaceText_ = false;
-    }
-    else if (e.key == WSKey::End || e.key == WSKey::Right)
-    {
-        caret_ = e.key == WSKey::End || replaceText_ ? buffer_.size() : std::min(buffer_.size(), caret_ + 1);
-        replaceText_ = false;
-    }
-    else if (e.key == WSKey::Back || e.key == WSKey::Delete)
-    {
-        if (replaceText_)
-        {
-            buffer_.clear();
-            caret_ = 0;
-        }
-        else if (e.key == WSKey::Back && caret_ > 0)
-        {
-            buffer_.erase(--caret_, 1);
-        }
-        else if (e.key == WSKey::Delete && caret_ < buffer_.size())
-        {
-            buffer_.erase(caret_, 1);
-        }
-        replaceText_ = false;
-    }
-    else if (!e.text.empty() && e.text.find_first_not_of(L"-+.0123456789") == std::wstring::npos &&
-             (replaceText_ ? 0 : buffer_.size()) + e.text.size() <= 32)
-    {
-        if (replaceText_)
-        {
-            buffer_.clear();
-            caret_ = 0;
-            replaceText_ = false;
-        }
-        buffer_.insert(caret_, e.text);
-        caret_ += e.text.size();
+        document_.Edit(buffer_, e, 32, copy);
     }
     return true;
 }

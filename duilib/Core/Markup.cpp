@@ -575,29 +575,96 @@ bool CMarkup::_ParseData(LPTSTR& pstrText, LPTSTR& pstrDest, char cEnd)
 
 void CMarkup::_ParseMetaChar(LPTSTR& pstrText, LPTSTR& pstrDest)
 {
-    if( pstrText[0] == _T('a') && pstrText[1] == _T('m') && pstrText[2] == _T('p') && pstrText[3] == _T(';') ) {
+    // 设计器将制表、换行和回车导出为数字引用。只解码一层，保留用户输入的字面量。
+    if (*pstrText == _T('#'))
+    {
+        auto cursor = pstrText + 1;
+        const unsigned base = *cursor == _T('x') ? 16u : 10u;
+        if (base == 16)
+        {
+            ++cursor;
+        }
+        const auto first = cursor;
+        unsigned code = 0;
+        while (*cursor && *cursor != _T(';'))
+        {
+            unsigned digit;
+            if (*cursor >= _T('0') && *cursor <= _T('9'))
+            {
+                digit = *cursor - _T('0');
+            }
+            else if (base == 16 && *cursor >= _T('a') && *cursor <= _T('f'))
+            {
+                digit = *cursor - _T('a') + 10;
+            }
+            else if (base == 16 && *cursor >= _T('A') && *cursor <= _T('F'))
+            {
+                digit = *cursor - _T('A') + 10;
+            }
+            else
+            {
+                break;
+            }
+            if (code > (0x10ffffu - digit) / base)
+            {
+                break;
+            }
+            code = code * base + digit;
+            ++cursor;
+        }
+        const bool valid = code == 9 || code == 10 || code == 13 ||
+                           (code >= 0x20 && code <= 0xd7ff) || (code >= 0xe000 && code <= 0xfffd) ||
+                           (code >= 0x10000 && code <= 0x10ffff);
+        if (cursor != first && *cursor == _T(';') && valid)
+        {
+            if (code <= 0xffff)
+            {
+                *pstrDest++ = static_cast<TCHAR>(code);
+            }
+            else
+            {
+                // Windows 的一个补充平面字符占两个 UTF-16 代码单元。
+                code -= 0x10000;
+                *pstrDest++ = static_cast<TCHAR>(0xd800 + (code >> 10));
+                *pstrDest++ = static_cast<TCHAR>(0xdc00 + (code & 0x3ff));
+            }
+            pstrText = cursor + 1;
+            return;
+        }
+    }
+    else if (_tcsncmp(pstrText, _T("amp;"), 4) == 0)
+    {
         *pstrDest++ = _T('&');
         pstrText += 4;
+        return;
     }
-    else if( pstrText[0] == _T('l') && pstrText[1] == _T('t') && pstrText[2] == _T(';') ) {
+    else if (_tcsncmp(pstrText, _T("lt;"), 3) == 0)
+    {
         *pstrDest++ = _T('<');
         pstrText += 3;
+        return;
     }
-    else if( pstrText[0] == _T('g') && pstrText[1] == _T('t') && pstrText[2] == _T(';') ) {
+    else if (_tcsncmp(pstrText, _T("gt;"), 3) == 0)
+    {
         *pstrDest++ = _T('>');
         pstrText += 3;
+        return;
     }
-    else if( pstrText[0] == _T('q') && pstrText[1] == _T('u') && pstrText[2] == _T('o') && pstrText[3] == _T('t') && pstrText[4] == _T(';') ) {
-        *pstrDest++ = _T('\"');
+    else if (_tcsncmp(pstrText, _T("quot;"), 5) == 0)
+    {
+        *pstrDest++ = _T('"');
         pstrText += 5;
+        return;
     }
-    else if( pstrText[0] == _T('a') && pstrText[1] == _T('p') && pstrText[2] == _T('o') && pstrText[3] == _T('s') && pstrText[4] == _T(';') ) {
+    else if (_tcsncmp(pstrText, _T("apos;"), 5) == 0)
+    {
         *pstrDest++ = _T('\'');
         pstrText += 5;
+        return;
     }
-    else {
-        *pstrDest++ = _T('&');
-    }
+
+    // 旧布局对未知引用按原文本显示。
+    *pstrDest++ = _T('&');
 }
 
 bool CMarkup::_Failed(LPCTSTR pstrError, LPCTSTR pstrLocation)

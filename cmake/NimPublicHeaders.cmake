@@ -1,6 +1,7 @@
 ﻿# 以入口头文件及其编译依赖为准，内部绘制和平台实现不对外安装。
 set(nim_core_headers
     core/NimCoreExport.h
+    core/NimBuild.h
     core/NimDateTime.h
     core/NimLog.h
     core/WSTableData.h
@@ -10,6 +11,7 @@ set(nim_ui_headers
     duilib/Portable/Canvas.h
     duilib/Portable/Renderer.h
     duilib/Widgets/WSActions.h
+    duilib/Widgets/WSApplication.h
     duilib/Widgets/WSAdvanced.h
     duilib/Widgets/WSCanvasEditor.h
     duilib/Widgets/WSChart.h
@@ -30,6 +32,7 @@ set(nim_ui_headers
     duilib/Widgets/WSPaint.h
     duilib/Widgets/WSSchedule.h
     duilib/Widgets/WSTable.h
+    duilib/Widgets/WSText.h
     duilib/Widgets/WSViewer.h
     duilib/Widgets/WSWidget.h
     duilib/Widgets/WSWorkspace.h)

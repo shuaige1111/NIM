@@ -1,18 +1,42 @@
-﻿#include "WSChart.h"
+﻿#include "WSChartStorage.h"
 #include "WSPaint.h"
 
 void WSChart::Append(size_t series, WSPoint point, size_t maximum, bool follow)
 {
-    if (series >= series_.size() || !maximum || !std::isfinite(point.x) || !std::isfinite(point.y))
+    if (series >= data_->lines.size() || !maximum || !std::isfinite(point.x) || !std::isfinite(point.y))
     {
         return;
     }
-    auto& values = series_[series].points;
-    values.push_back(point);
-    if (values.size() > maximum)
+    data_->lines[series].Push(point);
+    FinishAppend(series, maximum, follow);
+}
+
+// 一批采样只更新一次坐标轴和重绘区域。
+void WSChart::AppendBatch(size_t series, const std::vector<WSPoint>& points, size_t maximum, bool follow)
+{
+    if (series >= data_->lines.size() || !maximum)
     {
-        values.erase(values.begin(), values.begin() + (values.size() - maximum));
+        return;
     }
+    auto& line = data_->lines[series];
+    auto before = line.next;
+    for (const auto& point : points)
+    {
+        if (std::isfinite(point.x) && std::isfinite(point.y))
+        {
+            line.Push(point);
+            line.Trim(maximum);
+        }
+    }
+    if (line.next != before)
+    {
+        FinishAppend(series, maximum, follow);
+    }
+}
+
+void WSChart::FinishAppend(size_t series, size_t maximum, bool follow)
+{
+    data_->lines[series].Trim(maximum);
     nearest_ = point_ = -1;
     FitAxes();
     if (follow)
@@ -65,7 +89,7 @@ WSSeries WSChart::Histogram(const std::vector<double>& values, int bins)
 }
 
 // 雷达图和水平条形图使用独立坐标系，保留通用图例及 SVG 导出。
-bool WSChart::DrawSpecial(NimCanvas& p, const WSSeries& line)
+bool WSChart::DrawSpecial(NimCanvas& p, const Line& line)
 {
     if (line.type == L"box")
     {
@@ -154,7 +178,7 @@ bool WSChart::DrawSpecial(NimCanvas& p, const WSSeries& line)
 }
 
 // 同一横坐标的原始样本组成一组，箱体取四分位区间，须线取样本最小值和最大值。
-void WSChart::DrawBoxes(NimCanvas& p, const WSSeries& line)
+void WSChart::DrawBoxes(NimCanvas& p, const Line& line)
 {
     std::map<double, std::vector<double>> samples;
     for (auto point : line.points)
@@ -190,7 +214,7 @@ void WSChart::DrawBoxes(NimCanvas& p, const WSSeries& line)
 }
 
 // 极坐标的横轴为角度，零度朝右，角度沿逆时针方向增大。
-void WSChart::DrawPolar(NimCanvas& p, const WSSeries& line, double maximum)
+void WSChart::DrawPolar(NimCanvas& p, const Line& line, double maximum)
 {
     const auto r = Plot();
     const int x = r.x + r.w / 2, y = r.y + r.h / 2;

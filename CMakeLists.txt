@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.20)
-project(NimUI VERSION 2.0.0 LANGUAGES C CXX)
+project(NimUI VERSION 3.0.0 LANGUAGES C CXX)
 set(NIM_ABI_VERSION "${PROJECT_VERSION_MAJOR}")
 if(WIN32)
     enable_language(RC)

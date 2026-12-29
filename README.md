@@ -30,7 +30,7 @@ bin\WSGallery.exe
 
 ### Linux
 
-运行示例需要 X11 或 XWayland 会话。Ubuntu 用户可按需安装以下开发包。文件和文件夹对话框使用 Zenity。
+运行示例需要 X11 或 XWayland 会话。多显示器检测可选安装 `libx11-dev` 和 `libxrandr-dev`。Ubuntu 用户可按需安装以下开发包。文件和文件夹对话框使用 Zenity。
 
 ```bash
 sudo apt install build-essential pkg-config libxcb1-dev libcairo2-dev libpango1.0-dev \
@@ -59,7 +59,7 @@ cmake --build --preset linux --target WSGallery WSDesigner
 
 ## 在自己的应用中使用
 
-[独立接入示例](examples/SDK) 使用 `find_package(Nim 2 CONFIG REQUIRED COMPONENTS Core UI)` 和 `Nim::UI`。示例用步进框修改折线宽度，展示了属性读取、容器布局和事件绑定。从旧版升级需同步更新头文件与动态库并重编应用。控件的[属性、布局与事件接口](docs/ws_widgets.md#属性描述与事件路由)也可直接在 C++ 中使用。
+[独立接入示例](examples/SDK) 使用 `find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core UI)` 和 `nim_add_application`。Windows 与 Linux 共用 [WSMain.cpp](examples/SDK/WSMain.cpp)，由 `WSApplication` 管理窗口和消息循环。示例用步进框修改折线宽度，展示了属性读取、容器布局和事件绑定。从旧版升级需同步更新头文件与动态库并重编应用。控件的[属性、布局与事件接口](docs/ws_widgets.md#属性描述与事件路由)也可直接在 C++ 中使用。
 
 ## 查找示例
 

@@ -1,4 +1,5 @@
 ﻿#include "stdafx.h"
+#include "duilib/Platform/Win32/WSDpiScope.h"
 
 namespace ui
 {
@@ -229,17 +230,10 @@ LRESULT WindowImplBase::OnMouseHover(UINT uMsg, WPARAM wParam, LPARAM lParam, BO
 
 LRESULT WindowImplBase::OnDpiChanged(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
-	bHandled = FALSE;
-
-	// 重置全局 DPI 设定
-	DpiManager::GetInstance()->SetScale(LOWORD(wParam));
-
-	// 重置阴影范围
-	m_shadow.ResetShadowBox();
-
-	// TODO 对窗口大小进行进行改变，让所有控件重新根据 DPI 计算大小
-
-	return 0;
+    bHandled = TRUE;
+    WSDpiScope::Change(*this, LOWORD(wParam), reinterpret_cast<const RECT*>(lParam));
+    m_shadow.ResetShadowBox();
+    return 0;
 }
 
 LRESULT WindowImplBase::OnSize(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)

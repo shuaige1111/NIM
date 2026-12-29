@@ -33,6 +33,8 @@ class UILIB_API WSHost final : public ui::Box
     bool initialized_ = false;
     bool arrange_ = true;
     bool hover_ = false;
+    wchar_t highSurrogate_ = 0;
+    void PositionInputMethod();
     void ArrangeSlots();
     void CopyText(const std::wstring& value);
     static std::wstring PasteText(HWND window);

@@ -99,21 +99,34 @@ void WSCanvasEditor::ArrangeWrap(NimRect area, int gap, bool form)
     const int height = std::clamp(Integer(L"flowheight", 36), 1, 32767);
     const int label = std::clamp(Integer(L"labelwidth", 110), 0, std::max(0, area.w - gap));
     int x = 0, y = 0, line = 0;
+    if (form)
+    {
+        // 表单按原始标签和输入项配对，单独隐藏一项时，后面各行不会错位。
+        for (size_t i = 0; i < layoutItems_.size() && y < area.h; i += 2)
+        {
+            const bool left = layoutItems_[i].visible;
+            const bool right = i + 1 < layoutItems_.size() && layoutItems_[i + 1].visible;
+            if (!left && !right)
+            {
+                continue;
+            }
+            const int h = std::min(height, area.h - y);
+            if (left)
+            {
+                PlaceItem(i, {area.x, area.y + y, right ? label : area.w, h});
+            }
+            if (right)
+            {
+                const int start = left ? label + gap : 0;
+                PlaceItem(i + 1, {area.x + start, area.y + y, area.w - start, h});
+            }
+            y += height + gap;
+        }
+        return;
+    }
     for (size_t i = 0; i < visible_.size() && y < area.h; ++i)
     {
         auto index = visible_[i];
-        if (form)
-        {
-            bool right = i % 2;
-            int start = right ? label + gap : 0;
-            int width = right || i + 1 == visible_.size() ? area.w - start : label;
-            PlaceItem(index, {area.x + start, area.y + y, width, std::min(height, area.h - y)});
-            if (right)
-            {
-                y += height + gap;
-            }
-            continue;
-        }
         const auto& item = layoutItems_[index];
         int w = std::clamp(item.preferred.w, 1, std::max(1, area.w));
         int h = std::max(height, item.preferred.h);

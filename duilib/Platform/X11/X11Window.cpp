@@ -1,5 +1,6 @@
 ﻿#include "duilib/Widgets/WSOverlay.h"
 #include "X11Window.h"
+#include "WSMonitors.h"
 #include "runtime/linux/LinuxPump.h"
 #include "duilib/Platform/Cairo/Canvas.h"
 #include "duilib/Portable/Renderer.h"
@@ -32,21 +33,31 @@ NimX11Window::NimX11Window(NimDispatcher& dispatcher, NimScene& scene)
         throw std::runtime_error("No X11 screen");
     }
     screen_ = it.data;
+    display_.pixels = {0, 0, screen_->width_in_pixels, screen_->height_in_pixels};
+    monitors_ = WSMonitors::Query(screenIndex_);
+    if (!monitors_.empty())
+    {
+        display_ = monitors_.front();
+        scale_ = display_.scale;
+    }
     if (auto* value = std::getenv("NIM_UI_SCALE"))
     {
         auto s = std::strtod(value, nullptr);
         if (std::isfinite(s) && s >= 0.75 && s <= 3)
         {
-            scale_ = s;
+            fixedScale_ = scale_ = s;
         }
     }
 }
 
 NimX11Window::~NimX11Window()
 {
-    WSOverlay::Destroy(id_);
+    WSOverlay::Destroy(scene_.nativeWindow ? scene_.nativeWindow : id_);
     DetachRenderer();
-    dispatcher_.SetFrame({});
+    if (!managed_)
+    {
+        dispatcher_.SetFrame({});
+    }
     scene_.onClose = {};
     scene_.onMinimize = {};
     scene_.onMaximize = {};
@@ -109,9 +120,22 @@ void NimX11Window::Maximize()
 
 void NimX11Window::Show(const std::wstring& title)
 {
+    Create(title, 0, false);
+    managed_ = false;
+    dispatcher_.SetFrame(
+        [this]
+        {
+            return Service();
+        });
+    Map();
+}
+
+void NimX11Window::Create(const std::wstring& title, uintptr_t owner, bool modal)
+{
+    managed_ = true;
     id_ = xcb_generate_id(Connection());
-    w_ = std::min(int(screen_->width_in_pixels), int(scene_.root->width * scale_));
-    h_ = std::min(int(screen_->height_in_pixels) - 40, int(scene_.root->height * scale_));
+    w_ = std::min(display_.pixels.w, Screen().Pixel(scene_.root->width));
+    h_ = std::min(display_.pixels.h - 40, Screen().Pixel(scene_.root->height));
     if (w_ <= 0 || h_ <= 0)
     {
         throw std::runtime_error("Invalid window size");
@@ -122,9 +146,9 @@ void NimX11Window::Show(const std::wstring& title)
                           XCB_EVENT_MASK_FOCUS_CHANGE | XCB_EVENT_MASK_LEAVE_WINDOW;
     const uint32_t values[] = {0x101c2c, mask};
     auto result = xcb_create_window_checked(
-        Connection(), screen_->root_depth, id_, screen_->root, (screen_->width_in_pixels - w_) / 2,
-        (screen_->height_in_pixels - h_) / 2, w_, h_, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT, screen_->root_visual,
-        XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
+        Connection(), screen_->root_depth, id_, screen_->root, display_.pixels.x + (display_.pixels.w - w_) / 2,
+        display_.pixels.y + (display_.pixels.h - h_) / 2, w_, h_, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
+        screen_->root_visual, XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK, values);
     if (auto* err = xcb_request_check(Connection(), result))
     {
         std::free(err);
@@ -137,7 +161,29 @@ void NimX11Window::Show(const std::wstring& title)
     InitInput();
     BindWindowEvents();
     ArrangeClient();
-    xcb_map_window(Connection(), id_);
+    scene_.nativeWindow = id_;
+    scene_.nativeScale = scale_;
+    scene_.root->Visit(
+        [this](NimNode& node)
+        {
+            if (node.widget)
+            {
+                node.widget->window = id_;
+                node.widget->scale = scale_;
+            }
+        });
+    if (owner)
+    {
+        const uint32_t parent = static_cast<uint32_t>(owner);
+        xcb_change_property(Connection(), XCB_PROP_MODE_REPLACE, id_, XCB_ATOM_WM_TRANSIENT_FOR,
+                            XCB_ATOM_WINDOW, 32, 1, &parent);
+        if (modal)
+        {
+            auto state = Atom("_NET_WM_STATE_MODAL");
+            xcb_change_property(Connection(), XCB_PROP_MODE_APPEND, id_, Atom("_NET_WM_STATE"), XCB_ATOM_ATOM,
+                                32, 1, &state);
+        }
+    }
     fd_ = xcb_get_file_descriptor(Connection());
     dispatcher_.Watch(fd_,
                       [this]
@@ -147,12 +193,104 @@ void NimX11Window::Show(const std::wstring& title)
                               throw std::runtime_error("X11 connection lost");
                           }
                       });
-    dispatcher_.SetFrame(
-        [this]
-        {
-            return Frame();
-        });
+}
+
+void NimX11Window::Map()
+{
+    xcb_map_window(Connection(), id_);
     xcb_flush(Connection());
+}
+
+bool NimX11Window::Service()
+{
+    return Alive() && Frame();
+}
+
+void NimX11Window::Block(bool value)
+{
+    blocked_ = std::max(0, blocked_ + (value ? 1 : -1));
+    if (value)
+    {
+        scene_.CancelPointer();
+    }
+}
+
+void NimX11Window::RequestClose()
+{
+    if (closed_ || blocked_)
+    {
+        return;
+    }
+    closed_ = true;
+    if (id_)
+    {
+        xcb_destroy_window(Connection(), id_);
+        xcb_flush(Connection());
+    }
+    if (onClosed)
+    {
+        onClosed();
+    }
+    else
+    {
+        dispatcher_.Stop();
+    }
+}
+
+WSScreen NimX11Window::Screen() const
+{
+    return {display_.pixels, scale_};
+}
+
+// 以窗口覆盖面积最大的显示器为准。先准备新画布，避免输入坐标和画布短暂使用两种比例。
+void NimX11Window::UpdateMonitor(bool reload)
+{
+    if (reload)
+    {
+        monitors_ = WSMonitors::Query(screenIndex_);
+    }
+    if (monitors_.empty())
+    {
+        return;
+    }
+    const auto cookie = xcb_translate_coordinates(Connection(), id_, screen_->root, 0, 0);
+    std::unique_ptr<xcb_translate_coordinates_reply_t, decltype(&std::free)> origin(
+        xcb_translate_coordinates_reply(Connection(), cookie, nullptr), std::free);
+    if (!origin)
+    {
+        return;
+    }
+    display_ = WSMonitors::Select(monitors_, {origin->dst_x, origin->dst_y, w_, h_}, display_);
+    double next = fixedScale_ > 0 ? fixedScale_ : display_.scale;
+    if (std::abs(next - scale_) < 0.001)
+    {
+        return;
+    }
+    const double previous = scale_;
+    scale_ = next;
+    try
+    {
+        auto replacement = CreateCanvas(WSRenderer::Current());
+        if (!replacement)
+        {
+            scale_ = previous;
+            return;
+        }
+        pending_.reset();
+        surface_ = std::move(replacement);
+    }
+    catch (...)
+    {
+        scale_ = previous;
+        NimLog::Warn("ui.monitor.surface");
+        return;
+    }
+    scene_.nativeScale = scale_;
+    capturedButton_ = 0;
+    scene_.CancelPointer();
+    UpdateLimits();
+    ArrangeClient();
+    FocusInput();
 }
 
 // 窗口管理器需要标题、最小尺寸和关闭协议，必须在首次映射前设置。
@@ -190,12 +328,18 @@ void NimX11Window::ConfigureWindow(const std::wstring& title)
     }
     NimLog::Info(scene_.nativeFrame ? "ui.frame.native" : "ui.frame.custom");
 
+    UpdateLimits();
+}
+
+void NimX11Window::UpdateLimits()
+{
     uint32_t limits[18] = {};
     auto min = scene_.root->Insets("mininfo");
     limits[0] = 1 << 4;
     limits[5] = std::min(w_, int(min.left * scale_));
     limits[6] = std::min(h_, int(min.top * scale_));
-    property(XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS, 32, 18, limits);
+    xcb_change_property(Connection(), XCB_PROP_MODE_REPLACE, id_, XCB_ATOM_WM_NORMAL_HINTS,
+                        XCB_ATOM_WM_SIZE_HINTS, 32, 18, limits);
 }
 
 std::unique_ptr<WSWindowSurface> NimX11Window::CreateCanvas(WSRenderer::Backend backend)
@@ -255,7 +399,7 @@ void NimX11Window::BindWindowEvents()
 {
     scene_.onClose = [this]
     {
-        dispatcher_.Stop();
+        RequestClose();
     };
     if (!scene_.nativeFrame || scene_.root->Get("windowcommands") == "true")
     {
@@ -318,6 +462,15 @@ bool NimX11Window::Frame()
         scene_.nativeScale = scale_;
         scene_.Draw(surface_->Canvas());
         surface_->Present(scene_.LastPaint());
+        auto caret = scene_.Cursor();
+        const bool editing = scene_.Editing();
+        if (editing != lastEditing_ ||
+            (editing && (caret.x != lastCaret_.x || caret.Bottom() != lastCaret_.Bottom())))
+        {
+            lastCaret_ = caret;
+            lastEditing_ = editing;
+            FocusInput();
+        }
     }
     if (scene_.Animated() && !tickPending_)
     {
@@ -349,13 +502,13 @@ bool NimX11Window::Frame()
         Event(*e);
         return true;
     }
-    return budget < 0 || pending_ != nullptr;
+    return budget < 0 || pending_ != nullptr || scene_.NeedsFrame();
 }
 
 // XCB 事件坐标已经相对于客户区。按像素中心反算逻辑坐标，边框和宿主 DPI 不重复计算。
 int NimX11Window::LogicalCoordinate(int pixel) const
 {
-    return static_cast<int>(std::floor((pixel + 0.5) / scale_));
+    return Screen().Logical(pixel);
 }
 
 void NimX11Window::ArrangeClient()
@@ -438,6 +591,11 @@ void NimX11Window::Event(xcb_generic_event_t& raw)
     }
 #endif
     const auto kind = raw.response_type & 0x7f;
+    if (blocked_ && (kind == XCB_KEY_PRESS || kind == XCB_KEY_RELEASE || kind == XCB_BUTTON_PRESS ||
+                     kind == XCB_BUTTON_RELEASE || kind == XCB_MOTION_NOTIFY || kind == XCB_CLIENT_MESSAGE))
+    {
+        return;
+    }
     switch (kind)
     {
     case XCB_EXPOSE:
@@ -446,6 +604,7 @@ void NimX11Window::Event(xcb_generic_event_t& raw)
     case XCB_CONFIGURE_NOTIFY:
     {
         auto& e = reinterpret_cast<xcb_configure_notify_event_t&>(raw);
+        UpdateMonitor(false);
         if (e.width != w_ || e.height != h_)
         {
             w_ = e.width;
@@ -483,7 +642,7 @@ void NimX11Window::Event(xcb_generic_event_t& raw)
             }
             else
             {
-                dispatcher_.Stop();
+                RequestClose();
             }
         }
         break;
@@ -491,8 +650,9 @@ void NimX11Window::Event(xcb_generic_event_t& raw)
     case XCB_DESTROY_NOTIFY:
         if (reinterpret_cast<xcb_destroy_notify_event_t&>(raw).window == id_)
         {
-            closed_ = true;
-            dispatcher_.Stop();
+            id_ = 0;
+            blocked_ = 0;
+            RequestClose();
         }
         break;
     case XCB_FOCUS_IN:
@@ -504,6 +664,10 @@ void NimX11Window::Event(xcb_generic_event_t& raw)
             break;
         }
         active_ = kind == XCB_FOCUS_IN;
+        if (active_)
+        {
+            UpdateMonitor(true);
+        }
         if (!active_)
         {
             capturedButton_ = 0;

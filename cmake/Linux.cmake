@@ -22,6 +22,8 @@ add_library(NimDui SHARED
     duilib/Portable/Editor.cpp
     duilib/Portable/Scene.cpp
     duilib/Platform/X11/X11Window.cpp
+    duilib/Platform/X11/WSAppLinux.cpp
+    duilib/Platform/X11/WSMonitors.cpp
     duilib/Platform/X11/Input.cpp
     duilib/Platform/X11/WSDrop.cpp
     duilib/Platform/Linux/Resources.cpp
@@ -52,4 +54,11 @@ else()
         target_link_libraries(NimDui PRIVATE PkgConfig::XIM)
         target_compile_definitions(NimDui PRIVATE NIM_XIM=1)
     endif()
+endif()
+
+
+pkg_check_modules(NIM_MONITORS QUIET IMPORTED_TARGET x11 xrandr>=1.5)
+if(NIM_MONITORS_FOUND)
+    target_link_libraries(NimDui PRIVATE PkgConfig::NIM_MONITORS)
+    target_compile_definitions(NimDui PRIVATE NIM_XRANDR=1)
 endif()

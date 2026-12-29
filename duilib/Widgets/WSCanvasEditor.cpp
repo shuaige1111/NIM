@@ -31,6 +31,7 @@ bool WSCanvasEditor::ParsePositions(const std::wstring& text, std::vector<NimRec
 void WSCanvasEditor::Load()
 {
     selected = std::max(0, Integer(L"index"));
+    layoutDirty_ = true;
     slots_.clear();
     arranged_.clear();
     ParsePositions(Get(L"positions"), slots_);
@@ -38,11 +39,16 @@ void WSCanvasEditor::Load()
 
 void WSCanvasEditor::SetLayoutItems(std::vector<WSLayoutItem> items)
 {
-    layoutItems_ = std::move(items);
+    if (layoutItems_ != items)
+    {
+        layoutDirty_ = true;
+        layoutItems_ = std::move(items);
+    }
 }
 
 bool WSCanvasEditor::UpdateProperty(const std::wstring& key, const std::wstring& value)
 {
+    layoutDirty_ = true;
     if (key == L"positions")
     {
         return ParsePositions(value, slots_);
@@ -57,7 +63,15 @@ bool WSCanvasEditor::UpdateProperty(const std::wstring& key, const std::wstring&
 
 void WSCanvasEditor::SetPositions(std::vector<NimRect> positions)
 {
-    slots_ = std::move(positions);
+    if (!std::equal(slots_.begin(), slots_.end(), positions.begin(), positions.end(),
+                    [](const auto& a, const auto& b)
+                    {
+                        return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+                    }))
+    {
+        layoutDirty_ = true;
+        slots_ = std::move(positions);
+    }
 }
 
 void WSCanvasEditor::SetPage(int page)
@@ -72,7 +86,14 @@ void WSCanvasEditor::PlaceItem(size_t index, NimRect allocation)
 
 void WSCanvasEditor::Arrange(NimRect rect, size_t count)
 {
+    // 子项坐标是相对位置，容器整体移动时复用计算结果。
+    const bool reusable = !layoutDirty_ && rect.w == bounds_.w && rect.h == bounds_.h && count == childCount_;
     WSWidget::Arrange(rect, count);
+    if (reusable)
+    {
+        return;
+    }
+    layoutDirty_ = false;
     arranged_.clear();
     auto layout = Get(L"layout");
     if (count && WSLayout::Automatic(layout))
@@ -142,6 +163,7 @@ void WSCanvasEditor::Place(size_t index, NimRect rect)
 {
     if (index < slots_.size() && rect.x >= 0 && rect.y >= 0 && rect.w > 0 && rect.h > 0)
     {
+        layoutDirty_ = true;
         slots_[index] = rect;
         InvalidateArrange();
     }

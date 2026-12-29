@@ -1,5 +1,11 @@
-﻿#include "WSChart.h"
+﻿#include "WSChartStorage.h"
 #include <limits>
+
+WSChart::WSChart() : WSWidget(L"WSChart"), data_(std::make_unique<Storage>())
+{
+}
+
+WSChart::~WSChart() = default;
 
 bool WSChart::UpdateProperty(const std::wstring& key, const std::wstring&)
 {
@@ -49,11 +55,12 @@ void WSChart::Load()
 void WSChart::Data(std::vector<WSSeries> data)
 {
     lineWidth_ = std::clamp(Integer(L"linewidth", 2), 1, 64);
-    series_ = std::move(data);
+    data_->lines.clear();
+    data_->lines.reserve(data.size());
     const uint32_t colors[] = {theme.accent, 0xffe49736, 0xff6485db, 0xffcf6681, 0xff569459, 0xff9162b4};
-    for (size_t i = 0; i < series_.size(); ++i)
+    for (size_t i = 0; i < data.size(); ++i)
     {
-        auto& s = series_[i];
+        auto& s = data[i];
         if (!s.color)
         {
             s.color = colors[i % 6];
@@ -62,7 +69,9 @@ void WSChart::Data(std::vector<WSSeries> data)
         {
             s.type = Get(L"type", L"line");
         }
+        data_->lines.emplace_back(std::move(s));
     }
+    nearest_ = point_ = -1;
     FitAxes();
     Reset();
 }
@@ -97,25 +106,26 @@ void WSChart::FitAxes()
     WSExtent horizontal, left, right;
     Stacks sums;
     bool bars = false;
-    for (const auto& line : series_)
+    for (const auto& line : data_->lines)
     {
         auto& extent = line.rightAxis ? right : left;
-        for (auto point : line.points)
+        if (!line.x.minimum.empty())
         {
-            if (std::isfinite(point.x) && std::isfinite(point.y))
+            horizontal.Add(line.x.minimum.front().second);
+            horizontal.Add(line.x.maximum.front().second);
+            extent.Add(line.y.minimum.front().second);
+            extent.Add(line.y.maximum.front().second);
+        }
+        // 堆叠图需要按跨序列的同一横坐标重新求和，保留精确的正负分组。
+        if (line.type == L"stacked")
+        {
+            for (const auto& point : line.points)
             {
-                horizontal.Add(point.x);
-                extent.Add(point.y);
-                if (line.type == L"stacked")
+                if (std::isfinite(point.x) && std::isfinite(point.y))
                 {
                     auto& sum = sums[{point.x, line.rightAxis, point.y < 0}];
                     sum += point.y;
                     extent.Add(sum);
-                }
-                if (line.type == L"error" && std::isfinite(point.value))
-                {
-                    extent.Add(point.y - std::abs(point.value));
-                    extent.Add(point.y + std::abs(point.value));
                 }
             }
         }
@@ -193,7 +203,7 @@ int WSChart::Y(double y, bool rightAxis) const
 }
 
 // 按屏幕宽度限制绘制点数，交互事件仍携带原始序列下标。
-void WSChart::Series(NimCanvas& p, const WSSeries& line, int index)
+void WSChart::Series(NimCanvas& p, const Line& line, int index)
 {
     auto r = Plot();
     if (DrawSpecial(p, line))
@@ -326,7 +336,7 @@ void WSChart::DrawCurve(NimCanvas& p, int x1, int y1, int x2, int y2, uint32_t c
 
 void WSChart::DrawAxes(NimCanvas& p, NimRect r)
 {
-    const auto& shape = series_.front().type;
+    const auto& shape = data_->lines.front().type;
     bool pie = shape == L"pie" || shape == L"donut" || shape == L"radar" || shape == L"horizontal" ||
                shape == L"polar";
     if (!pie)
@@ -352,10 +362,10 @@ void WSChart::DrawAxes(NimCanvas& p, NimRect r)
     }
     if (Flag(L"legend", true))
     {
-        int width = std::max(1, (bounds_.w - 40) / int(series_.size()));
-        for (int i = 0; i < int(series_.size()); ++i)
+        int width = std::max(1, (bounds_.w - 40) / int(data_->lines.size()));
+        for (int i = 0; i < int(data_->lines.size()); ++i)
         {
-            auto& s = series_[i];
+            auto& s = data_->lines[i];
             auto c = s.visible ? s.color : theme.muted;
             int x = bounds_.x + i * width;
             Dot(p, x + 10, bounds_.y + theme.row / 2, 4, c);
@@ -367,13 +377,13 @@ void WSChart::DrawAxes(NimCanvas& p, NimRect r)
 
 void WSChart::Draw(NimCanvas& p)
 {
-    if (series_.empty())
+    if (data_->lines.empty())
     {
         Label(p, bounds_, L"暂无数据", theme.muted, 1);
         return;
     }
     auto r = Plot();
-    const auto& shape = series_.front().type;
+    const auto& shape = data_->lines.front().type;
     bool pie = shape == L"pie" || shape == L"donut" || shape == L"radar" || shape == L"horizontal" ||
                shape == L"polar";
     DrawAxes(p, r);
@@ -387,11 +397,11 @@ void WSChart::Draw(NimCanvas& p)
     point_ = -1;
     distance_ = 18;
     stacks_.clear();
-    for (int i = 0; i < int(series_.size()); ++i)
+    for (int i = 0; i < int(data_->lines.size()); ++i)
     {
-        if (series_[i].visible)
+        if (data_->lines[i].visible)
         {
-            Series(p, series_[i], i);
+            Series(p, data_->lines[i], i);
         }
     }
     if (props_.count(L"threshold"))
@@ -411,7 +421,7 @@ void WSChart::Draw(NimCanvas& p)
         p.Fill({r.x, mouseY_, r.w, 1}, theme.muted);
         if (nearest_ >= 0)
         {
-            auto& s = series_[nearest_];
+            auto& s = data_->lines[nearest_];
             auto a = s.points[point_];
             Dot(p, X(a.x), Y(a.y, s.rightAxis), 5, s.color);
             NimRect tip{std::max(r.x, std::min(mouseX_ + 10, r.Right() - 185)),
@@ -438,12 +448,12 @@ bool WSChart::Handle(const WSInput& e)
         {
             Reset();
         }
-        else if (!series_.empty())
+        else if (!data_->lines.empty())
         {
-            int n = (e.x - bounds_.x) / std::max(1, (bounds_.w - 40) / int(series_.size()));
-            if (n >= 0 && n < int(series_.size()))
+            int n = (e.x - bounds_.x) / std::max(1, (bounds_.w - 40) / int(data_->lines.size()));
+            if (n >= 0 && n < int(data_->lines.size()))
             {
-                series_[n].visible = !series_[n].visible;
+                data_->lines[n].visible = !data_->lines[n].visible;
                 Emit(L"legend", n);
             }
             return true;
@@ -521,7 +531,7 @@ void WSChart::PanOrSelect(const WSInput& e, NimRect r)
         }
         if (!moved_ && nearest_ >= 0)
         {
-            Emit(L"point", point_, series_[nearest_].name, nearest_);
+            Emit(L"point", point_, data_->lines[nearest_].name, nearest_);
         }
         gesture_ = Gesture::Idle;
     }

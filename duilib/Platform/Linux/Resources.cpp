@@ -56,25 +56,27 @@ void NimResources::Load(const unsigned char* bytes, size_t size, const unsigned 
     {
         throw std::runtime_error("Cannot open UI resources");
     }
-    std::map<std::string, std::string> verified;
+    std::map<std::string, std::string> verified, assets;
     archive_entry* entry = nullptr;
     int status;
     const std::string prefix = "themes/default/";
     while ((status = archive_read_next_header(a, &entry)) == ARCHIVE_OK)
     {
         const std::string path = archive_entry_pathname(entry);
-        if (path.rfind(prefix, 0) != 0 || path.size() < 4 || path.substr(path.size() - 4) != ".xml")
+        bool layout = path.rfind(prefix, 0) == 0 && path.size() >= 4 && path.substr(path.size() - 4) == ".xml";
+        const auto len = archive_entry_size(entry);
+        if (!layout && (len <= 0 || len > 64 * 1024 * 1024))
         {
             continue;
         }
-        const auto len = archive_entry_size(entry);
-        if (len <= 0 || len > 4194304 || path.find("..") != std::string::npos)
+        if (len <= 0 || (layout && len > 4194304) || path.find("../") != std::string::npos)
         {
             throw std::runtime_error("Invalid UI entry");
         }
+        auto& store = layout ? verified : assets;
         std::string content(len, '\0');
         if (archive_read_data(a, content.data(), content.size()) != len ||
-            !verified.emplace(path.substr(prefix.size()), std::move(content)).second)
+            !store.emplace(layout ? path.substr(prefix.size()) : path, std::move(content)).second)
         {
             throw std::runtime_error("Cannot read UI entry");
         }
@@ -84,6 +86,7 @@ void NimResources::Load(const unsigned char* bytes, size_t size, const unsigned 
         throw std::runtime_error("No embedded layouts");
     }
     layouts_.swap(verified);
+    files_.swap(assets);
 }
 
 const std::string& NimResources::Layout(const std::string& path) const
@@ -96,4 +99,23 @@ const std::string& NimResources::Layout(const std::string& path) const
         throw std::runtime_error("Missing UI layout: " + name);
     }
     return it->second;
+}
+
+std::vector<unsigned char> NimResources::Read(const std::string& path) const
+{
+    const std::string prefix = "themes/default/";
+    if (path.rfind(prefix, 0) == 0)
+    {
+        auto it = layouts_.find(path.substr(prefix.size()));
+        if (it != layouts_.end())
+        {
+            return {it->second.begin(), it->second.end()};
+        }
+    }
+    auto it = files_.find(path);
+    if (it == files_.end())
+    {
+        return {};
+    }
+    return {it->second.begin(), it->second.end()};
 }

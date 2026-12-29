@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "WSWidget.h"
+#include "WSText.h"
 
 class WS_UI_API WSEditor : public WSWidget
 {
@@ -20,9 +20,10 @@ class WS_UI_API WSEditor : public WSWidget
     bool Handle(const WSInput& e) override;
 
   private:
-    size_t cursor_ = 0;
+    WSTextDocument document_;
+    WSTextLayout line_;
     int first_ = 0;
-    bool replace_ = false;
+    bool selecting_ = false;
     std::vector<int> matches_;
     void Match();
     void Choose(int index);

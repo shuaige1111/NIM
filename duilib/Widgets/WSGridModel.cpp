@@ -25,10 +25,10 @@ void WSTable::SetModel(const std::shared_ptr<WSAbstractItemModel>& model,
     locked_.clear();
     if (model_)
     {
-        modelChange_ = model_->Observe(
-            [this]
+        modelChange_ = model_->ObserveChanges(
+            [this](const WSModelChange& change)
             {
-                SyncModel();
+                ApplyModelChange(change);
             });
     }
     selectionChange_ = selection_->Observe(
@@ -37,6 +37,58 @@ void WSTable::SetModel(const std::shared_ptr<WSAbstractItemModel>& model,
             SyncSelection();
         });
     SyncModel();
+}
+
+// 单元格内容变化时保留编辑、选区与合并状态。结构和筛选规则变化再走完整同步。
+void WSTable::ApplyModelChange(const WSModelChange& change)
+{
+    if (!model_ || change.kind != WSModelChange::Kind::Cells || model_->Size() != size_t(count_) ||
+        change.firstRow > change.lastRow || change.lastRow >= size_t(count_) || sort_ >= 0 || !filter_.empty())
+    {
+        SyncModel();
+        return;
+    }
+    if (IsTree())
+    {
+        for (auto i = change.firstRow; i <= change.lastRow; ++i)
+        {
+            auto record = model_->At(i);
+            if (record.id != treeIds_[i] || record.depth != Depth(int(i)))
+            {
+                SyncModel();
+                return;
+            }
+            if (record.cells.empty())
+            {
+                record.cells.emplace_back();
+            }
+            record.cells[0].insert(0, record.depth, L'>');
+            rows_[i] = std::move(record.cells);
+        }
+    }
+    const auto pinned = Pinned();
+    int first = -1, last = -1;
+    for (int pos = 0; pos <= Page(); ++pos)
+    {
+        auto index = Id(pos < pinned ? pos : first_ + pos);
+        if (index >= 0 && size_t(index) >= change.firstRow && size_t(index) <= change.lastRow)
+        {
+            if (first < 0)
+            {
+                first = pos;
+            }
+            last = pos;
+        }
+    }
+    if (first >= 0)
+    {
+        int top = bounds_.y + Header() + first * theme.row;
+        int height = std::min(bounds_.Bottom() - top, (last - first + 1) * theme.row);
+        if (height > 0)
+        {
+            InvalidatePaint({bounds_.x, top, bounds_.w, height});
+        }
+    }
 }
 
 // 表格只按需读取可见行，树表要先解析层级和折叠关系。

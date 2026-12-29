@@ -89,6 +89,7 @@ void WSActionButton::Activate()
     if (tag == L"WSToggleButton")
     {
         checked_ = !Checked();
+        props_[L"checked"] = checked_ ? L"true" : L"false";
         if (Command())
         {
             Command()->Check(checked_);
@@ -221,7 +222,8 @@ bool WSActionButton::Handle(const WSInput& e)
         if (tag == L"WSRating")
         {
             selected = 1 + (e.x - bounds_.x) * std::clamp(Integer(L"max", 5), 1, 10) / std::max(1, bounds_.w);
-            Emit(L"change", selected, std::to_wstring(selected));
+            props_[L"value"] = std::to_wstring(selected);
+            Emit(L"change", selected, props_[L"value"]);
             return true;
         }
         if ((tag == L"WSButtonGroup" || tag == L"WSMenuBar") && !items.empty())

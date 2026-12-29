@@ -112,7 +112,7 @@ void NimX11Window::FocusInput()
     {
         xcb_xim_set_ic_focus(xim_, ic_);
         auto r = scene_.Cursor();
-        xcb_xim_ext_move(xim_, ic_, int((r.x + 6) * scale_), int(r.Bottom() * scale_));
+        xcb_xim_ext_move(xim_, ic_, Screen().Pixel(r.x), Screen().Pixel(r.Bottom()));
     }
     else
     {

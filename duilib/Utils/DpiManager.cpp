@@ -6,7 +6,7 @@ namespace ui
 
 DpiManager* DpiManager::GetInstance()
 {
-	static DpiManager dpiManager;
+	static thread_local DpiManager dpiManager;
 	return &dpiManager;
 }
 
@@ -116,25 +116,21 @@ bool DpiManager::IsAdaptDPI()
 
 bool DpiManager::SetAdaptDPI()
 {
-	if (m_bAdaptDPI)
-		return true;
-	
-	if(IsWindowsVistaOrGreater()) {
-		if (SetProcessDPIAwarenessWrapper(PROCESS_PER_MONITOR_DPI_AWARE)) {
-			m_bAdaptDPI = true;
-		}
-		else if(SetProcessDPIAwareWrapper()){
-			m_bAdaptDPI = true;
-		}
-		else{
-			m_bAdaptDPI = false;
-		}
-	}
-	else {
-		m_bAdaptDPI = true;
-	}
-
-	return m_bAdaptDPI;
+    if (m_bAdaptDPI)
+    {
+        return true;
+    }
+    if (IsWindowsVistaOrGreater())
+    {
+        m_bAdaptDPI = IsAdaptDPI() ||
+                      SetProcessDPIAwarenessWrapper(PROCESS_PER_MONITOR_DPI_AWARE) ||
+                      SetProcessDPIAwareWrapper();
+    }
+    else
+    {
+        m_bAdaptDPI = true;
+    }
+    return m_bAdaptDPI;
 }
 
 UINT DpiManager::GetScale()

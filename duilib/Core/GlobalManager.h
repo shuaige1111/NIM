@@ -466,6 +466,8 @@ private:
 	};
 	using FontPtr = std::unique_ptr<TFontInfo, FontDeleter>;
 	static std::map<std::wstring, FontPtr> m_mCustomFonts;
+    static std::map<std::pair<std::wstring, UINT>, FontPtr> scaledFonts_;
+    static std::map<std::wstring, int> logicalFontSizes_;
 
 	static std::wstring m_sDefaultFontId;
 

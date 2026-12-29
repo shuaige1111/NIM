@@ -1,6 +1,7 @@
 ﻿#include "WSLayout.h"
 #include "WSMetadata.h"
 #include <numeric>
+#include <tuple>
 #include <sstream>
 
 NimRect WSWidget::Measure(NimRect available) const
@@ -11,7 +12,10 @@ NimRect WSWidget::Measure(NimRect available) const
     {
         int low = std::clamp(Integer(minimum), 0, 32767);
         int high = std::clamp(Integer(maximum, 32767), low, 32767);
-        int size = std::clamp(Integer(preferred, Integer(fallback, natural)), low, high);
+        const bool content = Get(preferred) == L"auto" || (Get(preferred).empty() && Get(fallback) == L"auto");
+        const int measured = preferred == std::wstring_view(L"layoutwidth") ? contentSize_.w : contentSize_.h;
+        int size = std::clamp(
+            content && measured > 0 ? measured : Integer(preferred, Integer(fallback, natural)), low, high);
         return room < 0 ? size : std::min(room, size);
     };
     return {0, 0,
@@ -173,4 +177,15 @@ std::vector<int> WSLayout::Distribute(const std::vector<int>& tracks, const std:
         }
     }
     return result;
+}
+
+bool WSLayoutItem::operator==(const WSLayoutItem& other) const
+{
+    auto values = [](const WSLayoutItem& item)
+    {
+        return std::tie(item.preferred.x, item.preferred.y, item.preferred.w, item.preferred.h, item.minWidth,
+                        item.minHeight, item.maxWidth, item.maxHeight, item.columnSpan, item.rowSpan,
+                        item.before, item.after, item.visible, item.alignX, item.alignY, item.anchors);
+    };
+    return values(*this) == values(other);
 }

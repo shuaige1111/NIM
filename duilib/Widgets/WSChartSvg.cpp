@@ -1,4 +1,4 @@
-﻿#include "WSChart.h"
+﻿#include "WSChartStorage.h"
 #ifdef NIM_WITH_SKIA
 #include "duilib/Platform/Skia/Canvas.h"
 #endif
@@ -176,7 +176,9 @@ void WSChart::PaintExport(NimCanvas& canvas, int width, int height) const
     WSChart chart;
     chart.props_ = props_;
     chart.theme = theme;
-    chart.Data(series_);
+    *chart.data_ = *data_;
+    chart.lineWidth_ = lineWidth_;
+    chart.FitAxes();
     chart.SetView(view_);
     chart.Arrange({0, 0, width, height}, 0);
     chart.Paint(canvas, false, false, true);

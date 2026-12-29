@@ -25,11 +25,12 @@ struct WSRange
 class WS_UI_API WSChart final : public WSWidget
 {
   public:
-    WSChart() : WSWidget(L"WSChart")
-    {
-    }
+    WSChart();
+    ~WSChart() override;
     void Data(std::vector<WSSeries> series);
     void Append(size_t series, WSPoint point, size_t maximum = 4096, bool follow = true);
+    void AppendBatch(size_t series, const std::vector<WSPoint>& points, size_t maximum = 4096,
+                     bool follow = true);
     static WSSeries Histogram(const std::vector<double>& values, int bins);
     void SetView(WSRange view);
     void SetDragEnabled(bool enabled);
@@ -50,6 +51,10 @@ class WS_UI_API WSChart final : public WSWidget
   private:
     std::vector<uint8_t> ExportDocument(int width, int height, bool pdf) const;
     void PaintExport(NimCanvas& canvas, int width, int height) const;
+    struct Line;
+    class Storage;
+    std::unique_ptr<Storage> data_;
+    void FinishAppend(size_t series, size_t maximum, bool follow);
     int lineWidth_ = 2;
     bool UpdateProperty(const std::wstring& key, const std::wstring& value) override;
     void Load() override;
@@ -62,16 +67,15 @@ class WS_UI_API WSChart final : public WSWidget
     int Y(double y, bool rightAxis = false) const;
     using Stacks = std::map<std::tuple<double, bool, bool>, double>;
     Stacks stacks_;
-    void DrawBoxes(NimCanvas& canvas, const WSSeries& line);
-    void DrawPolar(NimCanvas& canvas, const WSSeries& line, double maximum);
-    bool DrawSpecial(NimCanvas& p, const WSSeries& line);
+    void DrawBoxes(NimCanvas& canvas, const Line& line);
+    void DrawPolar(NimCanvas& canvas, const Line& line, double maximum);
+    bool DrawSpecial(NimCanvas& p, const Line& line);
     void DrawAxes(NimCanvas& p, NimRect plot);
     void DrawCurve(NimCanvas& p, int x1, int y1, int x2, int y2, uint32_t color);
     void FitAxes();
     double LeftValue(double y) const;
     double RightValue(double y) const;
-    void Series(NimCanvas& p, const WSSeries& line, int index);
-    std::vector<WSSeries> series_;
+    void Series(NimCanvas& p, const Line& line, int index);
     WSRange full_, view_, start_;
     bool dual_ = false;
     double rightMin_ = 0;

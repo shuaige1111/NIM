@@ -18,6 +18,7 @@ class WS_UI_API WSCanvasEditor final : public WSWidget
     static bool ParsePositions(const std::wstring& text, std::vector<NimRect>& result);
 
   private:
+    bool layoutDirty_ = true;
     std::vector<NimRect> slots_, arranged_;
     std::vector<WSLayoutItem> layoutItems_;
     std::vector<size_t> visible_;

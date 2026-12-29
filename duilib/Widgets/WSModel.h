@@ -14,6 +14,19 @@ struct WSCellEdit
     std::wstring value;
 };
 
+struct WSModelChange
+{
+    enum class Kind
+    {
+        Reset,
+        Cells,
+        Insert,
+        Remove
+    };
+    Kind kind = Kind::Reset;
+    size_t firstRow = 0, lastRow = 0, firstColumn = 0, lastColumn = 0;
+};
+
 class WS_UI_API WSAbstractItemModel : public std::enable_shared_from_this<WSAbstractItemModel>
 {
   public:
@@ -24,12 +37,13 @@ class WS_UI_API WSAbstractItemModel : public std::enable_shared_from_this<WSAbst
     virtual bool EditBatch(const std::vector<WSCellEdit>& edits);
     virtual int Locate(const std::wstring& id) const;
     WSConnection Observe(std::function<void()> handler);
+    WSConnection ObserveChanges(std::function<void(const WSModelChange&)> handler);
 
   protected:
-    void Changed();
+    void Changed(const WSModelChange& change = {});
 
   private:
-    std::map<size_t, std::function<void()>> listeners_;
+    std::map<size_t, std::function<void(const WSModelChange&)>> listeners_;
     size_t serial_ = 0;
 };
 

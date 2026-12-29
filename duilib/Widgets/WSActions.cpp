@@ -168,6 +168,7 @@ void WSActions::Select(int i)
     if (tag == L"WSSwitch")
     {
         checked = !checked;
+        props_[L"checked"] = checked ? L"true" : L"false";
         Emit(L"change", int(checked), checked ? L"true" : L"false");
         return;
     }
@@ -176,6 +177,7 @@ void WSActions::Select(int i)
         return;
     }
     selected = i;
+    props_[L"index"] = std::to_wstring(selected);
     Emit(L"command", i, items[i], page_);
 }
 

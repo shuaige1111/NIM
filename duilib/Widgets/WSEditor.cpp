@@ -10,7 +10,9 @@ bool WSEditor::List() const
 
 void WSEditor::Load()
 {
-    cursor_ = text.size();
+    document_.Reset(text.size());
+    selecting_ = false;
+    props_[L"text"] = text;
     ResetPicker();
     checked.clear();
     for (auto& a : Split(Get(L"checked")))
@@ -101,22 +103,13 @@ void WSEditor::Match()
 
 void WSEditor::Insert(const std::wstring& s)
 {
-    if (replace_)
+    const auto limit = size_t(std::clamp(Integer(L"maxlength", 4096), 1, 1000000));
+    if (document_.Replace(text, WSInputMethod::Normalize(s, false), limit))
     {
-        text.clear();
-        cursor_ = 0;
-        replace_ = false;
+        props_[L"text"] = text;
+        Match();
+        Emit(L"input", -1, text);
     }
-    cursor_ = std::min(text.size(), cursor_);
-    size_t limit = size_t(std::clamp(Integer(L"maxlength", 4096), 1, 1000000));
-    if (text.size() < limit)
-    {
-        auto value = s.substr(0, limit - text.size());
-        text.insert(cursor_, value);
-        cursor_ += value.size();
-    }
-    Match();
-    Emit(L"input", -1, text);
 }
 
 void WSEditor::Choose(int index)
@@ -167,7 +160,8 @@ void WSEditor::Commit()
             Emit(L"add", int(items.size()) - 1, text);
         }
         text.clear();
-        cursor_ = 0;
+        document_.Reset();
+        props_[L"text"] = text;
         Match();
     }
     else if (tag == L"WSCommandPalette" || tag == L"WSMultiSelect")
@@ -193,30 +187,13 @@ void WSEditor::Draw(NimCanvas& p)
                             : (tag == L"WSDateRangePicker" || tag == L"WSCalendar") ? L"YYYY-MM-DD~YYYY-MM-DD"
                             : tag == L"WSSearchBox"                                 ? L"搜索"
                                                                                     : L"");
-    auto s = text;
-    if (focused_ && !replace_)
-    {
-        s.insert(std::min(cursor_, s.size()), L"│");
-    }
     auto field = r.Inset(6, 2);
     field.w -= 26;
-    if (replace_ && focused_)
-    {
-        p.Fill(field, theme.tint);
-    }
+    inputCaret_ =
+        line_.Draw(p, field, text, document_.cursor, theme, focused_, Valid() ? theme.ink : theme.error);
     if (text.empty() && !focused_)
     {
         Label(p, field, placeholder, theme.muted);
-    }
-    else
-    {
-        int scroll =
-            std::max(0, p.Width(s.substr(0, std::min(cursor_ + 1, s.size())), theme.font) - field.w + 3);
-        p.Save(field);
-        field.x -= scroll;
-        field.w += scroll;
-        Label(p, field, s, Valid() ? theme.ink : theme.error);
-        p.Restore();
     }
     if (!text.empty())
     {
@@ -265,7 +242,21 @@ void WSEditor::Draw(NimCanvas& p)
 
 bool WSEditor::Handle(const WSInput& e)
 {
-    cursor_ = std::min(text.size(), cursor_);
+    auto& cursor = document_.cursor;
+    if (e.type == WSType::Release || e.type == WSType::Cancel || e.type == WSType::Blur)
+    {
+        selecting_ = false;
+        if (e.type == WSType::Blur)
+        {
+            cursor.Move(cursor.caret);
+        }
+        return false;
+    }
+    if (selecting_ && e.type == WSType::Move)
+    {
+        cursor.Move(std::min(text.size(), line_.Hit(e.x)), true);
+        return true;
+    }
     int page = std::max(1, bounds_.h / theme.row - 1);
     if (ShowPicker() && e.y >= bounds_.y + theme.row && (e.Click() || e.type == WSType::Wheel))
     {
@@ -287,13 +278,20 @@ bool WSEditor::Handle(const WSInput& e)
         }
         else if (e.x >= bounds_.Right() - 26)
         {
-            replace_ = true;
+            cursor.SelectAll(text.size());
             Insert(L"");
         }
         else
         {
-            replace_ = e.type == WSType::Double;
-            cursor_ = text.size();
+            selecting_ = e.type == WSType::Press;
+            if (selecting_)
+            {
+                cursor.Move(std::min(text.size(), line_.Hit(e.x)), e.shift);
+            }
+            else
+            {
+                cursor.SelectAll(text.size());
+            }
         }
         return true;
     }
@@ -302,68 +300,17 @@ bool WSEditor::Handle(const WSInput& e)
         first_ = std::clamp(first_ + e.delta, 0, std::max(0, int(matches_.size()) - page));
         return true;
     }
-    if (e.type == WSType::Blur)
-    {
-        replace_ = false;
-        return false;
-    }
     if (e.type != WSType::Key)
     {
         return false;
     }
     switch (e.key)
     {
-    case WSKey::SelectAll:
-        replace_ = true;
-        break;
-    case WSKey::Copy:
-        if (copy)
-        {
-            copy(text);
-        }
-        break;
-    case WSKey::Home:
-        cursor_ = 0;
-        replace_ = false;
-        break;
-    case WSKey::End:
-        cursor_ = text.size();
-        replace_ = false;
-        break;
-    case WSKey::Left:
-        if (cursor_)
-        {
-            --cursor_;
-        }
-        replace_ = false;
-        break;
-    case WSKey::Right:
-        if (cursor_ < text.size())
-        {
-            ++cursor_;
-        }
-        replace_ = false;
-        break;
     case WSKey::Up:
     case WSKey::Down:
         selected =
             std::clamp(selected + (e.key == WSKey::Up ? -1 : 1), 0, std::max(0, int(matches_.size()) - 1));
         first_ = std::clamp(first_, std::max(0, selected - page + 1), selected);
-        break;
-    case WSKey::Back:
-    case WSKey::Delete:
-        if (!replace_)
-        {
-            if (e.key == WSKey::Back && cursor_)
-            {
-                text.erase(--cursor_, 1);
-            }
-            else if (e.key == WSKey::Delete && cursor_ < text.size())
-            {
-                text.erase(cursor_, 1);
-            }
-        }
-        Insert(L"");
         break;
     case WSKey::Enter:
         ResetPicker();
@@ -374,13 +321,15 @@ bool WSEditor::Handle(const WSInput& e)
         {
             return false;
         }
-        replace_ = true;
+        cursor.SelectAll(text.size());
         Insert(L"");
         break;
     default:
-        if (!e.text.empty())
+        if (document_.Edit(text, e, size_t(std::clamp(Integer(L"maxlength", 4096), 1, 1000000)), copy))
         {
-            Insert(e.text);
+            props_[L"text"] = text;
+            Match();
+            Emit(L"input", -1, text);
         }
         break;
     }

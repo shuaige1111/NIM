@@ -69,7 +69,8 @@ struct WSInput
         Copy,
         Paste,
         Undo,
-        Redo
+        Redo,
+        Cut
     };
     Type type;
     int x = 0, y = 0, delta = 0;
@@ -151,6 +152,10 @@ class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
     {
         return command_;
     }
+    NimRect InputCaret() const
+    {
+        return inputCaret_;
+    }
     NimRect Bounds() const
     {
         return bounds_;
@@ -217,7 +222,8 @@ class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
     void CheckBox(NimCanvas& p, NimRect area, bool checked, bool hover) const;
     void Dot(NimCanvas& p, int x, int y, int radius, uint32_t color) const;
     void Rule(NimCanvas& p, NimRect r, double fraction, uint32_t color) const;
-    NimRect bounds_;
+    NimRect bounds_, inputCaret_;
+    NimRect contentSize_{};
     int mouseX_ = -1, mouseY_ = -1;
     size_t childCount_ = 0;
     bool hot_ = false, focused_ = false, enabled_ = true;

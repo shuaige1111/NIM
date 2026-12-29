@@ -58,6 +58,7 @@ class WSDesigner final
     };
     WSLookup lookup_;
     Page page_;
+    std::map<std::wstring, Props> previewProperties_;
     std::vector<Page> undo_, redo_;
     std::vector<std::shared_ptr<WSWidget>> preview_;
     std::vector<std::vector<int>> children_;

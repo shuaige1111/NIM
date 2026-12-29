@@ -400,13 +400,8 @@ void WSTable::Draw(NimCanvas& p)
             }
             if (id == selected && column_ == start && editing_)
             {
-                p.Fill(a, replace_ ? theme.tint : theme.surface);
+                p.Fill(a, theme.surface);
                 p.Stroke(a, theme.accent);
-                s = buffer_;
-                if (!replace_)
-                {
-                    s.insert(std::min(cursor_, s.size()), L"│");
-                }
                 auto field = a.Inset(5, 1);
                 auto editor = Delegate(id, start);
                 if (editor.type == WSItemDelegate::Kind::Number && editor.step > 0)
@@ -414,16 +409,7 @@ void WSTable::Draw(NimCanvas& p)
                     PaintArrows(p, a, editor, buffer_);
                     field.w -= WSSpinArrows::Width(a);
                 }
-                if (field.w > 0)
-                {
-                    p.Save(field);
-                    auto offset =
-                        replace_ ? 0 : std::max(0, p.Width(s.substr(0, cursor_ + 1), theme.font) - field.w + 3);
-                    Label(p,
-                          {field.x - offset, field.y, std::max(field.w, p.Width(s, theme.font) + 8), field.h},
-                          s);
-                    p.Restore();
-                }
+                inputCaret_ = line_.Draw(p, field, buffer_, document_.cursor, theme, focused_, theme.ink);
                 continue;
             }
             if (paintCell && !(editing_ && id == selected && column_ == start))
@@ -743,8 +729,11 @@ bool WSTable::PointerInput(const WSInput& e)
             buffer_.erase(0, Depth(selected));
         }
         originalText_ = buffer_;
-        cursor_ = buffer_.size();
-        replace_ = Flag(L"selectonedit");
+        document_.Reset(buffer_.size());
+        if (Flag(L"selectonedit"))
+        {
+            document_.cursor.SelectAll(buffer_.size());
+        }
     }
     Emit(e.type == WSType::Context ? L"context" : L"select", selected, L"", j);
     return true;
@@ -774,59 +763,6 @@ bool WSTable::EditKey(const WSInput& e)
         Finish(e.key == WSKey::Enter);
         return true;
     }
-    if (e.key == WSKey::Copy && copy)
-    {
-        copy(buffer_);
-        return true;
-    }
-    if (e.key == WSKey::SelectAll)
-    {
-        replace_ = true;
-        return true;
-    }
-    if (e.key == WSKey::Left || e.key == WSKey::Right || e.key == WSKey::Home || e.key == WSKey::End)
-    {
-        if (e.key == WSKey::Home || (replace_ && e.key == WSKey::Left))
-        {
-            cursor_ = 0;
-        }
-        else if (e.key == WSKey::End || (replace_ && e.key == WSKey::Right))
-        {
-            cursor_ = buffer_.size();
-        }
-        else if (e.key == WSKey::Left && cursor_)
-        {
-            --cursor_;
-        }
-        else if (e.key == WSKey::Right && cursor_ < buffer_.size())
-        {
-            ++cursor_;
-        }
-        replace_ = false;
-        return true;
-    }
-    if (!e.text.empty() || e.key == WSKey::Back || e.key == WSKey::Delete)
-    {
-        const bool selectedAll = replace_;
-        if (replace_)
-        {
-            buffer_.clear();
-            cursor_ = 0;
-            replace_ = false;
-        }
-        if (!e.text.empty())
-        {
-            buffer_.insert(cursor_, e.text);
-            cursor_ += e.text.size();
-        }
-        else if (!selectedAll && e.key == WSKey::Back && cursor_ > 0)
-        {
-            buffer_.erase(--cursor_, 1);
-        }
-        else if (!selectedAll && e.key == WSKey::Delete && cursor_ < buffer_.size())
-        {
-            buffer_.erase(cursor_, 1);
-        }
-    }
+    document_.Edit(buffer_, e, 4194304, copy);
     return true;
 }

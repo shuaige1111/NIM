@@ -1,4 +1,5 @@
 ﻿#include "Document.h"
+#include "duilib/Widgets/WSCanvasEditor.h"
 
 bool NimNode::Interactive() const
 {
@@ -127,6 +128,35 @@ void NimNode::Arrange(NimRect area)
     rect = area;
     if (widget)
     {
+        auto* ancestor = parent;
+        while (ancestor && !ancestor->widget)
+        {
+            ancestor = ancestor->parent;
+        }
+        widget->SetEventParent(ancestor ? ancestor->widget : nullptr);
+        if (auto layout = std::dynamic_pointer_cast<WSCanvasEditor>(widget))
+        {
+            std::vector<WSLayoutItem> items;
+            items.reserve(children.size());
+            for (const auto& child : children)
+            {
+                WSLayoutItem item;
+                if (child->widget)
+                {
+                    item = WSLayoutItem::From(*child->widget, area);
+                }
+                else
+                {
+                    item.minWidth = child->minWidth;
+                    item.minHeight = child->minHeight;
+                    item.preferred = {0, 0, child->width > 0 ? child->width : 120,
+                                      child->height > 0 ? child->height : 36};
+                }
+                item.visible = item.visible && child->visible;
+                items.push_back(std::move(item));
+            }
+            layout->SetLayoutItems(std::move(items));
+        }
         widget->Arrange(area, children.size());
         for (size_t i = 0; i < children.size(); ++i)
         {

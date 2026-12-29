@@ -84,6 +84,11 @@ class WS_UI_API WSShortcutManager final
     static bool Bind(const std::wstring& key, const std::shared_ptr<WSCommand>& command, uintptr_t window = 0);
     static bool Invoke(const std::wstring& key, uintptr_t window = 0);
     static void Remove(const std::wstring& key, uintptr_t window = 0);
+    static void ClearWindow(uintptr_t window);
+    static bool Occupied(const std::wstring& key, uintptr_t window = 0);
+
+  private:
+    static std::wstring Normalize(const std::wstring& key);
 };
 
 class WS_UI_API WSProperty final

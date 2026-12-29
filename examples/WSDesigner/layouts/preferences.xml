@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window size="780,560">
+  <WSCanvasEditor name="preferences" layout="vertical" tracks="44|120|*|56" inset="20" gap="14">
+    <WSBreadcrumb name="location" items="设置|工作区" index="1" />
+    <WSCanvasEditor name="fields" layout="form" labelwidth="108" flowheight="36" gap="6">
+      <Label name="titleLabel" text="工作区名称" />
+      <WSClearEdit name="title" text="我的工作区" maxwidth="400" />
+      <Label name="historyLabel" text="历史记录" />
+      <WSSpinBox name="history" min="0" max="200" value="30" buttonlayout="right" unit=" 条" maxwidth="180" />
+      <Label name="themeLabel" text="外观" />
+      <WSSegmented name="themeChoice" items="浅色|深色|跟随系统" index="2" maxwidth="340" />
+    </WSCanvasEditor>
+    <WSCanvasEditor name="pages" layout="stack" index="0">
+      <WSCanvasEditor name="options" layout="flow" gap="12" flowheight="40">
+        <WSSwitch name="autosave" text="自动保存" checked="true" layoutwidth="164" />
+        <WSSwitch name="restore" text="恢复上次窗口" checked="true" layoutwidth="186" />
+        <WSSwitch name="notify" text="桌面通知" layoutwidth="164" />
+        <WSSwitch name="sync" text="同步配置" layoutwidth="164" />
+      </WSCanvasEditor>
+      <WSCanvasEditor name="preview" layout="grid" columns="3" gap="12">
+        <WSChart name="weekly" type="line" data="3,6,5,8,7,9,11" colspan="2" rowspan="2" legend="false" />
+        <WSStatistic name="total" text="已保存" value="46" />
+        <WSStatistic name="pending" text="待同步" value="2" />
+      </WSCanvasEditor>
+    </WSCanvasEditor>
+    <WSCanvasEditor name="actions" layout="anchor" basis="740,56" positions="0,8,212,40;512,8,104,40;632,8,108,40">
+      <WSButton name="defaults" text="恢复默认设置" anchors="left|bottom" />
+      <WSButton name="cancel" text="取消" anchors="right|bottom" />
+      <WSButton name="save" text="保存" appearance="primary" anchors="right|bottom" />
+    </WSCanvasEditor>
+  </WSCanvasEditor>
+</Window>

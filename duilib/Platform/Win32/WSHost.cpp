@@ -1,5 +1,6 @@
 ﻿#include "StdAfx.h"
 #include "WSHost.h"
+#include "duilib/Widgets/WSCanvasEditor.h"
 #include "duilib/Widgets/WSOverlay.h"
 #include <windowsx.h>
 #ifdef NIM_WITH_SKIA
@@ -195,6 +196,7 @@ WSHost::WSHost(std::shared_ptr<WSWidget> widget) : widget_(std::move(widget))
             GetWindow()->GetRoot()->Arrange();
         }
     };
+    widget_->measure = widget_->arrange;
     widget_->copy = [this](const auto& s)
     {
         CopyText(s);
@@ -203,35 +205,57 @@ WSHost::WSHost(std::shared_ptr<WSWidget> widget) : widget_(std::move(widget))
 
 WSHost::~WSHost()
 {
+    hostProperties_.Disconnect();
     WSAnimationTimer::Current().Remove(this);
     widget_->invalidate = {};
     widget_->repaint = {};
+    if (WSWidget::Focused(widget_->window) == widget_)
+    {
+        WSWidget::ClearFocus(widget_->window);
+    }
+    widget_->SetEventParent({});
+    widget_->measure = {};
     widget_->arrange = {};
     widget_->copy = {};
     widget_->window = 0;
 }
 
+bool WSHost::SharedAttribute(const std::wstring& name)
+{
+    static const std::set<std::wstring> keys = {L"name",      L"width",    L"height",    L"minwidth",
+                                                L"minheight", L"maxwidth", L"maxheight", L"visible",
+                                                L"enabled",   L"margin"};
+    return keys.count(name) != 0;
+}
+
+void WSHost::ApplyAttribute(const std::wstring& name, const std::wstring& value)
+{
+    if (name == L"visible" || name == L"enabled")
+    {
+        bool flag = value.empty() || value == L"1" || value == L"true";
+        ui::Box::SetAttribute(name, flag ? L"true" : L"false");
+    }
+    else
+    {
+        ui::Box::SetAttribute(name, value);
+    }
+}
+
 void WSHost::SetAttribute(const std::wstring& name, const std::wstring& value)
 {
-    static const std::set<std::wstring> standard = {
-        L"name",     L"class",     L"width",  L"height",  L"minwidth", L"minheight",
-        L"maxwidth", L"maxheight", L"margin", L"visible", L"enabled",  L"tooltip",
-        L"halign",   L"valign",    L"float",  L"padding", L"bkcolor"};
-    if (!initialized_ && (name == L"name" || name == L"margin" || name == L"padding"))
+    static const std::set<std::wstring> native = {L"class", L"tooltip", L"halign", L"valign",
+                                                  L"float", L"padding", L"bkcolor"};
+    if (!initialized_)
     {
         attributes_[name] = value;
     }
-    if (standard.count(name))
+    if (native.count(name) || (!initialized_ && SharedAttribute(name)))
     {
-        ui::Box::SetAttribute(name, value);
+        ApplyAttribute(name, value);
     }
     else if (initialized_)
     {
         widget_->Set(name, value);
-    }
-    else
-    {
-        attributes_[name] = value;
     }
 }
 
@@ -243,6 +267,14 @@ void WSHost::FinishAttributes()
     }
     initialized_ = true;
     widget_->Configure(std::move(attributes_));
+    hostProperties_ = widget_->BindHostProperties(
+        [this](const auto& name, const auto& value)
+        {
+            if (SharedAttribute(name))
+            {
+                ApplyAttribute(name, value);
+            }
+        });
 }
 
 void WSHost::SetPos(ui::UiRect r)
@@ -271,6 +303,13 @@ void WSHost::ArrangeSlots()
     arrange_ = false;
     auto r = GetPos();
     double scale = std::max(1u, ui::DpiManager::GetInstance()->GetScale()) / 100.;
+    auto* ancestor = GetParent();
+    while (ancestor && !dynamic_cast<WSHost*>(ancestor))
+    {
+        ancestor = ancestor->GetParent();
+    }
+    auto* parent = dynamic_cast<WSHost*>(ancestor);
+    widget_->SetEventParent(parent ? parent->Widget() : nullptr);
     widget_->scale = scale;
     widget_->window = GetWindow() ? reinterpret_cast<uintptr_t>(GetWindow()->GetHWND()) : 0;
     if (widget_->window && widget_->AcceptsFiles())
@@ -285,9 +324,37 @@ void WSHost::ArrangeSlots()
     {
         return int(std::round(v * scale));
     };
-    widget_->Arrange({logical(r.left), logical(r.top), logical(r.right) - logical(r.left),
-                      logical(r.bottom) - logical(r.top)},
-                     GetCount());
+    NimRect bounds{logical(r.left), logical(r.top), logical(r.right) - logical(r.left),
+                   logical(r.bottom) - logical(r.top)};
+    if (auto layout = std::dynamic_pointer_cast<WSCanvasEditor>(widget_))
+    {
+        std::vector<WSLayoutItem> items;
+        items.reserve(GetCount());
+        for (int i = 0; i < GetCount(); ++i)
+        {
+            auto* child = GetItemAt(i);
+            WSLayoutItem item;
+            if (auto* host = dynamic_cast<WSHost*>(child))
+            {
+                host->FinishAttributes();
+                item = WSLayoutItem::From(*host->Widget(), bounds);
+            }
+            else
+            {
+                if (child->GetFixedWidth() > 0)
+                {
+                    item.preferred.w = logical(child->GetFixedWidth());
+                }
+                if (child->GetFixedHeight() > 0)
+                {
+                    item.preferred.h = logical(child->GetFixedHeight());
+                }
+            }
+            items.push_back(std::move(item));
+        }
+        layout->SetLayoutItems(std::move(items));
+    }
+    widget_->Arrange(bounds, GetCount());
     for (int i = 0; i < GetCount(); ++i)
     {
         auto a = widget_->Slot(i);
@@ -423,9 +490,12 @@ void WSHost::HandleMessage(ui::EventArgs& e)
         input.type = T::Wheel;
         input.delta = int(e.wParam) > 0 ? -1 : 1;
         break;
+    case ui::kEventSetFocus:
+        w->SetFocused(true);
+        return;
     case ui::kEventKillFocus:
-        input.type = T::Blur;
-        break;
+        w->SetFocused(false);
+        return;
     case ui::kEventChar:
         if (e.chKey < 32 || input.ctrl)
         {

@@ -1,4 +1,5 @@
 ﻿#include "WSOverlay.h"
+#include "WSMetadata.h"
 #include "duilib/Portable/Renderer.h"
 
 std::map<uintptr_t, WSInspector::Frame>& WSInspector::Frames()
@@ -57,13 +58,9 @@ void WSInspector::Record(WSWidget& w, double elapsed)
     auto& frame = Frames().at(w.window);
     auto r = w.Bounds();
     int depth = 0;
-    for (auto it = frame.entries.rbegin(); it != frame.entries.rend(); ++it)
+    for (auto parent = w.EventParent(); parent; parent = parent->EventParent())
     {
-        if (it->rect.Has(r.x, r.y) && it->rect.Right() >= r.Right() && it->rect.Bottom() >= r.Bottom())
-        {
-            depth = it->depth + 1;
-            break;
-        }
+        ++depth;
     }
     frame.entries.push_back({w.weak_from_this(), r, w.Get(L"name", w.tag), elapsed, depth});
 }
@@ -91,6 +88,10 @@ bool WSInspector::Edit(uintptr_t window, const std::wstring& key, const std::wst
     {
         if (auto item = Frames().at(window).selected.lock())
         {
+            if (!WSMetadata::Property(item->tag, key) || !WSMetadata::Validate(item->tag, key, value))
+            {
+                return false;
+            }
             item->Set(key, value);
             return true;
         }

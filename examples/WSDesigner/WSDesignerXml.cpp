@@ -319,7 +319,7 @@ std::wstring WSDesigner::ExportXml() const
         const auto& list = children_[index + 1];
         const auto& tag = index < 0 ? std::wstring(L"WSCanvasEditor") : page_.items[index].tag;
         auto props = index < 0 ? page_.canvas : page_.items[index].props;
-        if (tag == L"WSCanvasEditor" && !Automatic(props))
+        if (tag == L"WSCanvasEditor" && (!Automatic(props) || props.at(L"layout") == L"anchor"))
         {
             std::vector<std::wstring> positions;
             for (auto child : list)
@@ -359,7 +359,7 @@ bool WSDesigner::AppendXml(Page& page, const WSXmlElement& node, int parent, Nim
     if (!root)
     {
         if (page.items.size() >= 2048 ||
-            (!Catalog().count(node.tag) && !IsLayout(node.tag) && node.tag != L"Button" &&
+            (!WSMetadata::Find(node.tag) && !IsLayout(node.tag) && node.tag != L"Button" &&
              node.tag != L"Label" && node.tag != L"Control"))
         {
             lastError_ = L"布局包含暂不支持的标签或超过 2048 个对象   " + node.tag;

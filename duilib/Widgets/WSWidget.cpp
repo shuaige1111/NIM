@@ -1,4 +1,5 @@
 ﻿#include "WSWidget.h"
+#include "WSMetadata.h"
 #include "WSFoundation.h"
 #include "WSOverlay.h"
 #include <iomanip>
@@ -129,12 +130,35 @@ void WSWidget::Appearance()
     theme.accent = Color(Get(L"accent"), theme.accent);
 }
 
+WSConnection WSWidget::BindHostProperties(HostProperty sync)
+{
+    auto callback = std::make_shared<HostProperty>(std::move(sync));
+    hostProperty_ = callback;
+    return WSConnection(
+        [callback = std::move(callback)]() mutable
+        {
+            callback.reset();
+        });
+}
+
 void WSWidget::Configure(WSProps p)
 {
     if (!tracked_ && !weak_from_this().expired())
     {
         WSThemeManager::Track(weak_from_this());
         tracked_ = true;
+    }
+    // 批量配置只同步调用者显式提供且发生变化的字段。
+    if (auto sync = hostProperty_.lock(); sync && *sync)
+    {
+        for (const auto& pair : p)
+        {
+            auto it = props_.find(pair.first);
+            if (it == props_.end() || it->second != pair.second)
+            {
+                (*sync)(pair.first, pair.second);
+            }
+        }
     }
     props_ = std::move(p);
     Appearance();
@@ -147,27 +171,55 @@ void WSWidget::Configure(WSProps p)
 
 void WSWidget::Set(const std::wstring& key, const std::wstring& value)
 {
+    auto keep = weak_from_this().lock();
+    auto previous = props_.find(key);
+    const bool different = previous == props_.end() || previous->second != value;
     props_[key] = value;
+    if (different)
+    {
+        if (auto sync = hostProperty_.lock(); sync && *sync)
+        {
+            (*sync)(key, value);
+        }
+    }
+    using Update = WSPropertyInfo::Update;
+    auto field = WSMetadata::Property(tag, key);
+    auto effect = field ? field->update : Update::Reload;
     if (key == L"theme" || key == L"density" || key == L"accent")
     {
         Appearance();
-        InvalidateMeasure();
+        effect = key == L"accent" ? Update::Paint : Update::Measure;
     }
-    else if (UpdateProperty(key, value) ||
-             (tag == L"WSChart" &&
-              (key == L"draggable" || key == L"zoom" || key == L"legend" || key == L"threshold")) ||
-             key == L"tooltip" || key == L"placeholder" || key == L"enabled" || key == L"icon" ||
+    else if (UpdateProperty(key, value))
+    {
+        if (effect == Update::Reload)
+        {
+            effect = Update::Paint;
+        }
+    }
+    else if (key == L"tooltip" || key == L"placeholder" || key == L"enabled" || key == L"icon" ||
              key == L"appearance" || key == L"radius")
     {
+        effect = Update::Paint;
+    }
+    switch (effect)
+    {
+    case Update::Paint:
         InvalidatePaint(bounds_);
-    }
-    else
-    {
+        break;
+    case Update::Arrange:
+        InvalidateArrange();
+        break;
+    case Update::Measure:
+        InvalidateMeasure();
+        break;
+    case Update::Reload:
         Configure(props_);
+        break;
     }
-    if (!listeners_.empty())
+    if (different && (!listeners_.empty() || HasRoutes()))
     {
-        Publish({L"property:" + key, -1, -1, value});
+        Publish({L"property:" + key, -1, -1, Get(key)});
     }
 }
 
@@ -243,6 +295,11 @@ void WSWidget::InvalidateArrange()
 
 void WSWidget::InvalidateMeasure()
 {
+    if (measure)
+    {
+        measure();
+        return;
+    }
     InvalidateArrange();
 }
 
@@ -255,8 +312,8 @@ void WSWidget::Emit(const std::wstring& action, int index, const std::wstring& v
 // 先完成状态变更再发通知，允许回调切换页面并释放原宿主。
 bool WSWidget::Input(WSInput e)
 {
-    if ((!Flag(L"enabled", true) || (command_ && !command_->Enabled())) && e.type != WSType::Cancel &&
-        e.type != WSType::Blur)
+    if ((!Flag(L"visible", true) || !Flag(L"enabled", true) || (command_ && !command_->Enabled())) &&
+        e.type != WSType::Cancel && e.type != WSType::Blur)
     {
         return false;
     }
@@ -270,7 +327,7 @@ bool WSWidget::Input(WSInput e)
         mouseX_ = e.x;
         mouseY_ = e.y;
     }
-    bool used = Handle(e);
+    bool used = HandleInput(e);
     auto notices = std::move(pending_);
     pending_.clear();
     // 叶子控件收到鼠标移动时只重画自己，容器拖动仍要重新安排子控件。

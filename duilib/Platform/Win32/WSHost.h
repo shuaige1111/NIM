@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include "duilib/UIlib.h"
-#include "duilib/Widgets/WSWidget.h"
+#include "duilib/Widgets/WSFoundation.h"
 
 class UILIB_API WSHost final : public ui::Box
 {
@@ -21,12 +21,15 @@ class UILIB_API WSHost final : public ui::Box
     void HandleMessage(ui::EventArgs& e) override;
     UINT GetControlFlags() const override
     {
-        return UIFLAG_TABSTOP;
+        return widget_->TabStop() ? UIFLAG_TABSTOP : 0;
     }
 
   private:
     std::shared_ptr<WSWidget> widget_;
     WSWidget::WSProps attributes_;
+    WSConnection hostProperties_;
+    static bool SharedAttribute(const std::wstring& name);
+    void ApplyAttribute(const std::wstring& name, const std::wstring& value);
     bool initialized_ = false;
     bool arrange_ = true;
     bool hover_ = false;

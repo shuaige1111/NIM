@@ -1,111 +1,41 @@
 ﻿#include "WSGalleryData.h"
 #include "WSGalleryArtwork.h"
 
-// 目录由示例维护，控件库只负责命令筛选、键盘移动以及返回原始序号。
+// 控件名和检索词来自控件注册信息，示例只负责把分类映射到页面。
 void WSGalleryData::BindCatalog()
 {
     struct WSItem
     {
-        const wchar_t* label;
+        std::wstring label;
         WSPage page;
     };
-    static const WSItem controls[] = {
-        {L"WSSideNav  侧边导航", Overview},
-        {L"WSSegmented  分段选择", Overview},
-        {L"WSChart  图表 折线 柱状 饼图 散点 热力", Charts},
-        {L"WSSwitch  开关", Charts},
-        {L"WSMdiArea  多文档", Workspace},
-        {L"WSDockWidget  停靠面板", Workspace},
-        {L"WSSplitter  分隔条", Workspace},
-        {L"WSToolBox  工具箱", Workspace},
-        {L"WSRibbonBar  功能区", Workspace},
-        {L"WSStatusBar  状态栏", Workspace},
-        {L"WSLegend  图例", Workspace},
-        {L"WSLayerTree  图层树", Workspace},
-        {L"WSPropertyGrid  属性表", Workspace},
-        {L"WSTimeline  时间轴", Workspace},
-        {L"WSGridEx  可编辑表格", Tables},
-        {L"WSLogView  日志", Tables},
-        {L"WSSearchBox  搜索框", Tables},
-        {L"WSSlider  滑块", Values},
-        {L"WSRangeSlider  范围滑块", Values},
-        {L"WSAdjustSlider  微调滑块", Values},
-        {L"WSSpinBox  数值步进", Values},
-        {L"WSColorPicker  取色器", Values},
-        {L"WSColorRamp  色带", Values},
-        {L"WSClearEdit  输入框", Inputs},
-        {L"WSMultiSelect  多选", Inputs},
-        {L"WSTagEdit  标签编辑", Inputs},
-        {L"WSExpressionEdit  表达式", Inputs},
-        {L"WSCommandPalette  命令面板", Inputs},
-        {L"WSDateRangePicker  日期范围", Inputs},
-        {L"WSTimePicker  时间选择", Inputs},
-        {L"WSBreadcrumb  面包屑", Commands},
-        {L"WSSteps  步骤条", Commands},
-        {L"WSFloatingToolbar  浮动工具栏", Commands},
-        {L"WSContextMenu  菜单", Commands},
-        {L"WSTabBar  页签", Commands},
-        {L"WSTaskProgress  任务进度", Feedback},
-        {L"WSToast  消息提示", Feedback},
-        {L"WSSpinner  等待动画", Feedback},
-        {L"WSEmptyState  空状态", Feedback},
-        {L"WSStatistic  统计值", Feedback},
-        {L"WSGauge  仪表盘", Feedback},
-        {L"WSProgressRing  进度环", Feedback},
-        {L"WSSparkline  趋势线", Feedback},
-        {L"WSNotificationCenter  通知中心", Feedback},
-        {L"WSImageViewer  图片查看", Images},
-        {L"WSImageGallery  多图联动", Images},
-        {L"WSRenderView  自绘视口", Images},
-        {L"WSFilePicker  文件选择", Files},
-        {L"WSDirectoryPicker  目录选择 文件夹", Files},
-        {L"WSFileDrop  文件拖放", Files},
-        {L"WSButton 按钮", Styles},
-        {L"WSIconButton 图标按钮", Styles},
-        {L"WSSplitButton 分裂按钮", Styles},
-        {L"WSToggleButton 切换按钮", Styles},
-        {L"WSButtonGroup 按钮组", Styles},
-        {L"WSMenuBar 菜单栏", Styles},
-        {L"WSHyperlink 超链接", Styles},
-        {L"WSBadge 徽标", Styles},
-        {L"WSAvatar 头像", Styles},
-        {L"WSCard 卡片", Styles},
-        {L"WSDivider 分隔线", Styles},
-        {L"WSExpander 展开", Styles},
-        {L"WSSkeleton 骨架", Styles},
-        {L"WSRating 评分", Styles},
-        {L"WSPopup 弹层", Styles},
-        {L"WSMessageBox 确认框", Styles},
-        {L"WSDialog 对话框", Styles},
-        {L"WSPopover 气泡", Styles},
-        {L"WSTeachingTip 引导", Styles},
-        {L"WSLoading 加载", Styles},
-        {L"WSDrawer 抽屉", Styles},
-        {L"WSInfoBar 提示条", Styles},
-        {L"WSToolTip 提示", Styles},
-        {L"WSForm 表单", Forms},
-        {L"WSFormItem 表单行", Forms},
-        {L"WSAutoComplete 自动补全", Forms},
-        {L"WSCascader 级联", Forms},
-        {L"WSTreeSelect 树形选择", Forms},
-        {L"WSMaskedEdit 格式输入", Forms},
-        {L"WSUnitEdit 单位", Forms},
-        {L"WSHotkeyEdit 快捷键", Forms},
-        {L"WSIPAddressEdit 地址", Forms},
-        {L"WSCalendar 日历", Forms},
-        {L"WSTreeGrid 树表", Models},
-        {L"WSNodeEditor 节点编辑", Nodes},
-        {L"WSDockManager 停靠", Nodes},
-        {L"WSCanvasEditor 画布", Nodes},
-        {L"WSIcon 矢量图标", Icons},
-        {L"WSCodeEditor 代码编辑", Documents},
-        {L"WSDiffViewer 文本比较", Documents},
-        {L"WSReportViewer 分页报告", Documents},
-        {L"WSFileExplorer 文件浏览器", Documents},
-        {L"WSGanttChart 甘特图 任务", Schedule},
-        {L"WSMinimap 缩略图 视野", Schedule},
-        {L"WSRuler 标尺", Schedule},
-    };
+    static const auto controls = []
+    {
+        const std::map<std::wstring, WSPage> pages = {
+            {L"Overview", Overview}, {L"Charts", Charts}, {L"Workspace", Workspace}, {L"Tables", Tables},
+            {L"Values", Values},     {L"Inputs", Inputs}, {L"Commands", Commands},   {L"Feedback", Feedback},
+            {L"Images", Images},     {L"Files", Files},   {L"Styles", Styles},       {L"Forms", Forms},
+            {L"Models", Models},     {L"Nodes", Nodes},   {L"Icons", Icons},         {L"Documents", Documents},
+            {L"Schedule", Schedule}};
+        std::vector<WSItem> result;
+        for (const auto& tag : WSWidget::Tags())
+        {
+            const auto* info = WSMetadata::Find(tag);
+            auto page = pages.find(info->category);
+            auto label = tag + L"  " + info->label;
+            if (info->keywords != info->label)
+            {
+                label += L" " + info->keywords;
+            }
+            result.push_back({std::move(label), page == pages.end() ? Overview : page->second});
+        }
+        std::stable_sort(result.begin(), result.end(),
+                         [](const WSItem& a, const WSItem& b)
+                         {
+                             return a.page < b.page;
+                         });
+        return result;
+    }();
 
     auto catalog = Get<WSMdiArea>(L"catalog");
     auto selector = Get<WSSegmented>(L"catalogMode");

@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include "Grid.h"
-#include "duilib/Widgets/WSWidget.h"
+#include "duilib/Widgets/WSFoundation.h"
 #include "Resources.h"
 #include "core/WSVisualData.h"
 #include <algorithm>
@@ -55,6 +55,7 @@ struct NimNode
     std::vector<std::unique_ptr<NimNode>> children;
     std::unique_ptr<NimGrid> grid;
     std::shared_ptr<WSWidget> widget;
+    WSConnection hostProperties;
     WSVisualData::Series points;
     WSVisualData::QrCode qr;
     int plot = 0;
@@ -80,6 +81,7 @@ struct NimNode
         return tag == "WSEdit" || tag == "WSDate";
     }
     bool Interactive() const;
+    void SyncProperty(const std::wstring& key, const std::wstring& value);
     void Select(int i);
     void SetItems(std::vector<std::wstring> choices, int i = 0);
     bool Choose(const std::wstring& value);

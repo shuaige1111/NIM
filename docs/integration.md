@@ -1,6 +1,6 @@
 ﻿# 应用接入指南
 
-[返回首页](../README.md) · [控件目录与事件](ws_widgets.md) · [示例工程](../examples/WSGallery)
+[返回首页](../README.md) · [控件目录与事件](ws_widgets.md) · [SDK 与版本](sdk.md) · [示例工程](../examples/WSGallery)
 
 NIM 采用 C++17 和 CMake。仓库内的示例链接 `Nim::UI`，独立应用可以使用安装后的公共头文件和预编译动态库。
 
@@ -50,10 +50,10 @@ Windows 在每个配置编译完成后分别安装，两个配置使用同一个
 
 ```bat
 cmake --preset debug
-cmake --build --preset debug --clean-first
+cmake --build --preset debug --target NimDui
 cmake --install build/debug --prefix D:/dependencies/nim
 cmake --preset release
-cmake --build --preset release --clean-first
+cmake --build --preset release --target NimDui
 cmake --install build/release --prefix D:/dependencies/nim
 ```
 
@@ -61,7 +61,7 @@ cmake --install build/release --prefix D:/dependencies/nim
 |---|---|
 | `include` | `base`、`core`、`duilib`、`runtime` 的接口头文件 |
 | `include/notices/<平台>` | 当前平台的 `NimNotices.h` |
-| `lib/linux-<架构>` | 当前架构的共享库及可选的输入法运行库 |
+| `lib/linux-<架构>/<配置>` | 当前架构的共享库及可选的输入法运行库 |
 | `lib/windows-<架构>/Debug`、`lib/windows-<架构>/Release` | 当前配置的 DLL、导入库和运行时数据文件 |
 
 架构目录使用 `x64` 或 `arm64`。部署时将对应配置下的全部运行时文件放在程序旁边，包括 Windows 目录中的 `icudtl.dat`。应用只需使用 NIM 的公共接口。
@@ -70,10 +70,12 @@ cmake --install build/release --prefix D:/dependencies/nim
 
 ## 使用预编译 SDK
 
+[独立示例](../examples/SDK) 可直接使用构建目录下的 `nim-config` 或安装后的包配置。2.x 的 ABI 和升级步骤见 [SDK 接入与升级](sdk.md)。
+
 将 `CMAKE_PREFIX_PATH` 设为安装前缀，或将 `Nim_DIR` 指向其下的 `lib/cmake/Nim`。应用目标已经存在时，可直接使用以下配置。
 
 ```cmake
-find_package(Nim CONFIG REQUIRED)
+find_package(Nim 2 CONFIG REQUIRED COMPONENTS UI)
 target_link_libraries(my_app PRIVATE Nim::UI)
 nim_copy_runtime(my_app)
 nim_embed_resources(my_app "${CMAKE_CURRENT_SOURCE_DIR}/ui")

@@ -72,6 +72,47 @@ NimInsets NimNode::Insets(const std::string& key) const
     return result;
 }
 
+// 同步布局和命中检测使用的字段，避免只改了控件内部的 XML 属性。
+void NimNode::SyncProperty(const std::wstring& key, const std::wstring& value)
+{
+    static const std::set<std::wstring> fields = {L"name",   L"visible",  L"enabled",   L"width",
+                                                  L"height", L"minwidth", L"minheight", L"margin"};
+    if (!fields.count(key))
+    {
+        return;
+    }
+    props[NimResources::Utf8(key)] = NimResources::Utf8(value);
+    if (key == L"name")
+    {
+        name = value;
+    }
+    else if (key == L"visible" || key == L"enabled")
+    {
+        bool& flag = key == L"visible" ? visible : enabled;
+        flag = value.empty() || value == L"true" || value == L"1";
+    }
+    else if (key == L"width")
+    {
+        width = Number("width", -1);
+    }
+    else if (key == L"height")
+    {
+        height = Number("height", -1);
+    }
+    else if (key == L"minwidth")
+    {
+        minWidth = Number("minwidth");
+    }
+    else if (key == L"minheight")
+    {
+        minHeight = Number("minheight");
+    }
+    else if (key == L"margin")
+    {
+        margin = Insets("margin");
+    }
+}
+
 NimDocument::NimDocument(const NimResources& resources) : resources_(resources)
 {
     NimXml xml(resources.Layout("global.xml"));
@@ -169,6 +210,13 @@ std::unique_ptr<NimNode> NimDocument::Load(const std::string& path) const
                 props.emplace(NimResources::Wide(entry.first), NimResources::Wide(entry.second));
             }
             n->widget->Configure(std::move(props));
+            n->visible = n->visible && n->Get("visible") != "0";
+            n->enabled = n->enabled && n->Get("enabled") != "0";
+            n->hostProperties = n->widget->BindHostProperties(
+                [node = n.get()](const auto& key, const auto& value)
+                {
+                    node->SyncProperty(key, value);
+                });
         }
         if (n->tag == "WSSelect")
         {

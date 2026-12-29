@@ -23,7 +23,7 @@ void WSDesigner::FilterPalette(const std::wstring& query)
 {
     CancelDrop();
     palette_.clear();
-    std::vector<std::wstring> types{L"horizontal", L"vertical", L"grid"};
+    std::vector<std::wstring> types{L"horizontal", L"vertical", L"grid", L"flow", L"form", L"stack", L"anchor"};
     const auto& tags = WSWidget::Tags();
     types.insert(types.end(), tags.begin(), tags.end());
     for (const auto& tag : types)
@@ -81,12 +81,12 @@ void WSDesigner::DrawPalette(NimCanvas& p, NimRect r)
         {
             WSPainter::RoundRect(p, {r.x, y + 1, r.w - 6, 42}, 6, picked ? t.tint : t.panel);
         }
-        auto icon = (tag == L"horizontal" || tag == L"vertical" || tag == L"grid") ? L"layout"
-                    : IsTable(tag)                                                 ? L"grid"
-                    : IsContainer(tag)                                             ? L"layout"
-                    : tag == L"WSChart"                                            ? L"bar-chart-2"
-                    : tag.find(L"Edit") != std::wstring::npos                      ? L"edit-3"
-                                                                                   : L"box";
+        auto icon = WSLayout::Automatic(tag)                  ? L"layout"
+                    : IsTable(tag)                            ? L"grid"
+                    : IsContainer(tag)                        ? L"layout"
+                    : tag == L"WSChart"                       ? L"bar-chart-2"
+                    : tag.find(L"Edit") != std::wstring::npos ? L"edit-3"
+                                                              : L"box";
         WSPainter::Icon(p, {r.x + 7, y + 13, 18, 18}, icon, t.accent);
         p.Text({r.x + 35, y + 2, r.w - 45, 22}, Definition(tag).label, t.ink, 13, 0, true);
         p.Text({r.x + 35, y + 22, r.w - 45, 18}, tag, t.muted, 11);
@@ -328,7 +328,12 @@ void WSDesigner::PaintItem(NimCanvas& p, int index, NimRect rect)
     w->copy = canvas->copy;
     w->invalidate = canvas->invalidate;
     w->arrange = canvas->arrange;
+    w->measure = canvas->measure;
     w->repaint = canvas->repaint;
+    if (auto layout = std::dynamic_pointer_cast<WSCanvasEditor>(w))
+    {
+        PrepareLayout(*layout, rect, list);
+    }
     w->Arrange(rect, list.size());
     p.Save(rect);
     if (IsLayout(item.tag) || item.tag == L"Label" || item.tag == L"Control")
@@ -379,6 +384,7 @@ void WSDesigner::Paint(NimCanvas& p, NimRect area)
     }
     order_.clear();
     std::fill(rectangles_.begin(), rectangles_.end(), NimRect{});
+    PrepareLayout(*rootLayout_, area, children_.front());
     rootLayout_->Arrange(area, children_.front().size());
     size_t rootSlot = 0;
     for (auto index : children_.front())
@@ -668,4 +674,20 @@ bool WSDesigner::Input(const WSInput& e)
         grab_ = -1;
     }
     return true;
+}
+
+// 和窗口宿主使用相同的测量规则。设计状态下仍允许选中隐藏的对象。
+void WSDesigner::PrepareLayout(WSCanvasEditor& layout, NimRect rect, const std::vector<int>& list)
+{
+    std::vector<WSLayoutItem> items;
+    std::vector<NimRect> positions;
+    for (int i : list)
+    {
+        auto item = WSLayoutItem::From(*preview_[i], rect);
+        item.visible = mode_ == 0 || item.visible;
+        items.push_back(std::move(item));
+        positions.push_back(page_.items[i].rect);
+    }
+    layout.SetLayoutItems(std::move(items));
+    layout.SetPositions(std::move(positions));
 }

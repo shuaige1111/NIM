@@ -26,13 +26,7 @@ class WSDesigner final
 
   private:
     using Props = WSWidget::WSProps;
-    struct Spec
-    {
-        std::wstring label;
-        int width = 200, height = 38;
-        std::wstring fields;
-        Props initial;
-    };
+    using Spec = WSControlInfo;
     struct Item
     {
         std::wstring tag;
@@ -78,10 +72,12 @@ class WSDesigner final
     int detailRow_ = -1, destination_ = -2;
     std::vector<int> order_;
     std::set<int> selection_;
+    WSConnection previewChanges_;
     std::shared_ptr<WSCanvasEditor> rootLayout_ = std::make_shared<WSCanvasEditor>();
     NimRect marquee_{};
     bool boxing_ = false, pageSelected_ = false;
     void BindLayout();
+    void PrepareLayout(WSCanvasEditor& layout, NimRect rect, const std::vector<int>& list);
     void ApplyLayout(const std::wstring& mode);
     void BreakLayout();
     void MoveItem(int delta);
@@ -118,7 +114,6 @@ class WSDesigner final
         return page_.selected;
     }
     Item* Current();
-    static const std::map<std::wstring, Spec>& Catalog();
     static const Spec& Definition(const std::wstring& type);
     static std::wstring Caption(const std::wstring& field);
     static WSItemDelegate Delegate(const std::wstring& key, const std::wstring& tag);

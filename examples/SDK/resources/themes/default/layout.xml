@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window size="640,420" mininfo="400,300" caption="0,0,0,40" sizebox="5,5,5,5" shadowattached="false">
+  <VBox bkcolor="white">
+    <HBox name="titlebar" height="40">
+      <Label text="NIM SDK" textpadding="20,0,0,0" font="body" align="left,vcenter" width="stretch" />
+      <Button name="closebtn" text="×" font="heading" width="44" height="stretch" hotcolor="hover" />
+    </HBox>
+    <WSCanvasEditor name="panel" layout="vertical" tracks="40|*" inset="20" gap="16">
+      <WSCanvasEditor name="toolbar" layout="horizontal" tracks="*|64|110" gap="8">
+        <Label text="每小时访问量" font="heading" normaltextcolor="textdefaultcolor" align="left,vcenter" />
+        <Label text="线宽" font="body" normaltextcolor="muted" align="right,vcenter" />
+        <WSSpinBox name="lineWidth" min="1" max="12" buttonlayout="right" unit=" px" />
+      </WSCanvasEditor>
+      <WSChart name="chart" type="line" data="12,18,13,25,19,24,38,29,35,43,40,52"
+               legend="false" draggable="false" colors="#157F80" />
+    </WSCanvasEditor>
+  </VBox>
+</Window>

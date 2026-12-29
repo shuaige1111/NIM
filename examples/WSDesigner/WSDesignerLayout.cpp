@@ -32,15 +32,18 @@ void WSDesigner::BindLayout()
 bool WSDesigner::Automatic(const Props& props)
 {
     auto it = props.find(L"layout");
-    return it != props.end() &&
-           (it->second == L"horizontal" || it->second == L"vertical" || it->second == L"grid");
+    return it != props.end() && WSLayout::Automatic(it->second);
 }
 
 bool WSDesigner::Managed(int index) const
 {
     int parent = page_.items[index].parent;
-    return parent < 0 ? Automatic(page_.canvas)
-                      : page_.items[parent].tag != L"WSCanvasEditor" || Automatic(page_.items[parent].props);
+    const auto& props = parent < 0 ? page_.canvas : page_.items[parent].props;
+    if (parent >= 0 && page_.items[parent].tag != L"WSCanvasEditor")
+    {
+        return true;
+    }
+    return Automatic(props) && props.at(L"layout") != L"anchor";
 }
 
 void WSDesigner::SelectPage()
@@ -75,36 +78,12 @@ std::wstring WSDesigner::PageValue(const std::wstring& key) const
     {
         return it->second;
     }
-    return key == L"layout"    ? L"free"
-           : key == L"columns" ? L"2"
-           : key == L"gap"     ? L"8"
-           : key == L"inset"   ? L"0"
-                               : L"";
+    return WSMetadata::Default(L"WSCanvasEditor", key);
 }
 
 bool WSDesigner::ValidTracks(const std::wstring& value)
 {
-    if (value.empty())
-    {
-        return true;
-    }
-    for (auto token : Split(value, L'|'))
-    {
-        if (token == L"*")
-        {
-            continue;
-        }
-        if (!token.empty() && token.back() == L'*')
-        {
-            token.pop_back();
-        }
-        int n = Integer(token, -1);
-        if (n < 1 || n > 32767)
-        {
-            return false;
-        }
-    }
-    return true;
+    return WSLayout::Tracks(value);
 }
 
 bool WSDesigner::ApplyPage(const std::wstring& key, const std::wstring& value)
@@ -119,7 +98,7 @@ bool WSDesigner::ApplyPage(const std::wstring& key, const std::wstring& value)
     }
     if (key == L"layout")
     {
-        if (value != L"free" && value != L"horizontal" && value != L"vertical" && value != L"grid")
+        if (value != L"free" && !WSLayout::Automatic(value))
         {
             return false;
         }
@@ -133,13 +112,11 @@ bool WSDesigner::ApplyPage(const std::wstring& key, const std::wstring& value)
         }
         return true;
     }
-    auto spec = Delegate(key, L"WSCanvasEditor");
-    int number = Integer(value, -1);
-    if (key == L"tracks"
-            ? !ValidTracks(value)
-            : number < spec.minimum || number > spec.maximum || (key == L"columns" && number > 256))
+    std::wstring reason;
+    if (!WSMetadata::Validate(L"WSCanvasEditor", key, value, &reason) ||
+        ((key == L"windowwidth" || key == L"windowheight") && value.empty()))
     {
-        Status(L"请检查尺寸，权重示例为 48|*|2*。");
+        Status(reason.empty() ? L"请检查窗口尺寸和列数。" : reason);
         return false;
     }
     Save();
@@ -264,9 +241,22 @@ void WSDesigner::ApplyLayout(const std::wstring& mode)
     if (!Current() || pageSelected_)
     {
         Save();
+        if (mode == L"anchor" && !page_.canvas.count(L"basis"))
+        {
+            if (Automatic(page_.canvas))
+            {
+                SnapshotPositions(-1);
+            }
+            page_.canvas[L"basis"] =
+                std::to_wstring(std::max(1, area_.w)) + L"," + std::to_wstring(std::max(1, area_.h));
+        }
+        if (mode == L"anchor")
+        {
+            page_.canvas[L"inset"] = L"0";
+        }
         page_.canvas[L"layout"] = mode;
         page_.canvas.emplace(L"gap", L"8");
-        page_.canvas.emplace(L"inset", L"12");
+        page_.canvas.emplace(L"inset", mode == L"anchor" ? L"0" : L"12");
         if (!page_.window)
         {
             auto size = PageValue(L"windowwidth") + L"," + PageValue(L"windowheight");
@@ -589,7 +579,7 @@ bool WSDesigner::UsesTracks(int index) const
         return false;
     }
     const auto& props = parent < 0 ? page_.canvas : page_.items[parent].props;
-    return Automatic(props) && props.at(L"layout") != L"grid";
+    return Automatic(props) && (props.at(L"layout") == L"horizontal" || props.at(L"layout") == L"vertical");
 }
 
 std::wstring WSDesigner::TrackValue(int index) const

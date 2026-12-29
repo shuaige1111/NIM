@@ -5,6 +5,9 @@ get_filename_component(nim "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 file(GLOB sources
     "${nim}/core/WS*.h"
     "${nim}/core/WS*.cpp"
+    "${nim}/core/NimVersion.cpp"
+    "${nim}/examples/SDK/*.cpp"
+    "${nim}/examples/SDK/*.h"
     "${nim}/duilib/Control/WS*.h"
     "${nim}/duilib/Control/WS*.cpp"
     "${nim}/duilib/Widgets/WS*.h"
@@ -18,7 +21,7 @@ file(GLOB sources
     "${nim}/examples/WSDesigner/WS*.cpp"
     "${nim}/examples/WSGallery/WS*.h"
     "${nim}/examples/WSGallery/WS*.cpp")
-file(GLOB_RECURSE layouts "${nim}/examples/WSGallery/resources/*.xml" "${nim}/examples/WSDesigner/resources/*.xml")
+file(GLOB_RECURSE layouts "${nim}/examples/SDK/resources/*.xml" "${nim}/examples/WSDesigner/layouts/*.xml" "${nim}/examples/WSGallery/resources/*.xml" "${nim}/examples/WSDesigner/resources/*.xml")
 
 find_program(WS_FORMATTER NAMES clang-format-18 clang-format-17 clang-format-16 clang-format-15 clang-format
     HINTS "${nim}/build/author-tools" "$ENV{VSINSTALLDIR}/VC/Tools/Llvm/x64/bin"

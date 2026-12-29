@@ -30,9 +30,44 @@ bool WSCanvasEditor::ParsePositions(const std::wstring& text, std::vector<NimRec
 
 void WSCanvasEditor::Load()
 {
+    selected = std::max(0, Integer(L"index"));
     slots_.clear();
     arranged_.clear();
     ParsePositions(Get(L"positions"), slots_);
+}
+
+void WSCanvasEditor::SetLayoutItems(std::vector<WSLayoutItem> items)
+{
+    layoutItems_ = std::move(items);
+}
+
+bool WSCanvasEditor::UpdateProperty(const std::wstring& key, const std::wstring& value)
+{
+    if (key == L"positions")
+    {
+        return ParsePositions(value, slots_);
+    }
+    if (key == L"index")
+    {
+        selected = std::max(0, Integer(key));
+        return true;
+    }
+    return false;
+}
+
+void WSCanvasEditor::SetPositions(std::vector<NimRect> positions)
+{
+    slots_ = std::move(positions);
+}
+
+void WSCanvasEditor::SetPage(int page)
+{
+    Set(L"index", std::to_wstring(std::max(0, page)));
+}
+
+void WSCanvasEditor::PlaceItem(size_t index, NimRect allocation)
+{
+    arranged_[index] = layoutItems_[index].Fit(allocation);
 }
 
 void WSCanvasEditor::Arrange(NimRect rect, size_t count)
@@ -40,19 +75,45 @@ void WSCanvasEditor::Arrange(NimRect rect, size_t count)
     WSWidget::Arrange(rect, count);
     arranged_.clear();
     auto layout = Get(L"layout");
-    if (count && (layout == L"horizontal" || layout == L"vertical" || layout == L"grid"))
+    if (count && WSLayout::Automatic(layout))
     {
         const int inset = std::clamp(Integer(L"inset"), 0, std::max(0, std::min(rect.w, rect.h) / 2));
         const int gap = std::clamp(Integer(L"gap", 8), 0, 4096);
         NimRect inner{inset, inset, std::max(0, rect.w - inset * 2), std::max(0, rect.h - inset * 2)};
+        layoutItems_.resize(count);
         arranged_.resize(count);
+        visible_.clear();
+        for (size_t i = 0; i < count; ++i)
+        {
+            if (layoutItems_[i].visible)
+            {
+                visible_.push_back(i);
+            }
+        }
+        if (visible_.empty())
+        {
+            return;
+        }
         if (layout == L"grid")
         {
-            ArrangeGrid(inner, count, gap);
+            ArrangeGrid(inner, gap);
+        }
+        else if (layout == L"form" || layout == L"flow")
+        {
+            ArrangeWrap(inner, gap, layout == L"form");
+        }
+        else if (layout == L"stack")
+        {
+            selected = std::clamp(Integer(L"index"), 0, int(count) - 1);
+            PlaceItem(selected, inner);
+        }
+        else if (layout == L"anchor")
+        {
+            ArrangeAnchors(inner);
         }
         else
         {
-            ArrangeFlow(inner, count, layout == L"vertical", gap);
+            ArrangeLinear(inner, layout == L"vertical", gap);
         }
         return;
     }
@@ -112,71 +173,5 @@ void WSCanvasEditor::Draw(NimCanvas& p)
                 p.Fill({x, y, 1, 1}, theme.line);
             }
         }
-    }
-}
-
-// 先分配固定尺寸，再按权重分剩余空间。窗口太小时按比例缩小固定项。
-void WSCanvasEditor::ArrangeFlow(NimRect area, size_t count, bool vertical, int gap)
-{
-    const int n = int(count);
-    const int length = vertical ? area.h : area.w;
-    gap = n > 1 ? std::min(gap, std::max(0, length - n) / (n - 1)) : 0;
-    const int room = length - gap * (n - 1);
-    auto tracks = Split(Get(L"tracks"));
-    std::vector<int> sizes(n, -1);
-    int64_t fixed = 0, weights = 0;
-    for (int i = 0; i < n; ++i)
-    {
-        if (i < int(tracks.size()) && !tracks[i].empty())
-        {
-            auto track = tracks[i];
-            bool weighted = track.back() == L'*';
-            if (weighted)
-            {
-                track.pop_back();
-            }
-            int value = int(std::clamp(Parse(track, 1), 1., 32767.));
-            sizes[i] = weighted ? -value : value;
-        }
-        fixed += std::max(0, sizes[i]);
-        weights += std::max(0, -sizes[i]);
-    }
-    int reserved = std::min<int64_t>(room, fixed);
-    int remaining = room - reserved;
-    int pos = 0;
-    for (int i = 0; i < n; ++i)
-    {
-        int size = 0;
-        if (sizes[i] > 0)
-        {
-            size = int(int64_t(reserved) * sizes[i] / fixed);
-            reserved -= size;
-            fixed -= sizes[i];
-        }
-        else
-        {
-            size = int(int64_t(remaining) * -sizes[i] / weights);
-            remaining -= size;
-            weights += sizes[i];
-        }
-        arranged_[i] = vertical ? NimRect{area.x, area.y + pos, area.w, size}
-                                : NimRect{area.x + pos, area.y, size, area.h};
-        pos += size + gap;
-    }
-}
-
-void WSCanvasEditor::ArrangeGrid(NimRect area, size_t count, int gap)
-{
-    const int cols = std::clamp(Integer(L"columns", 2), 1, 256);
-    const int rows = (int(count) + cols - 1) / cols;
-    const int dx = cols > 1 ? std::min(gap, std::max(0, area.w - cols) / (cols - 1)) : 0;
-    const int dy = rows > 1 ? std::min(gap, std::max(0, area.h - rows) / (rows - 1)) : 0;
-    const int w = area.w - (cols - 1) * dx, h = area.h - (rows - 1) * dy;
-    for (int i = 0; i < int(count); ++i)
-    {
-        const int x = i % cols, y = i / cols;
-        const int left = int(int64_t(x) * w / cols), top = int(int64_t(y) * h / rows);
-        arranged_[i] = {area.x + left + x * dx, area.y + top + y * dy, int(int64_t(x + 1) * w / cols) - left,
-                        int(int64_t(y + 1) * h / rows) - top};
     }
 }

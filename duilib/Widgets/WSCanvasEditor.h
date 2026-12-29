@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "WSWidget.h"
+#include "WSLayout.h"
 
 // 保留自由定位坐标，切换到自动布局后，设计器和应用按同一套规则分配空间。
 class WS_UI_API WSCanvasEditor final : public WSWidget
@@ -8,6 +8,9 @@ class WS_UI_API WSCanvasEditor final : public WSWidget
     WSCanvasEditor() : WSWidget(L"WSCanvasEditor")
     {
     }
+    void SetLayoutItems(std::vector<WSLayoutItem> items);
+    void SetPage(int page);
+    void SetPositions(std::vector<NimRect> positions);
     void Arrange(NimRect rect, size_t count) override;
     NimRect Slot(size_t index) const override;
     void Place(size_t index, NimRect rect);
@@ -16,8 +19,14 @@ class WS_UI_API WSCanvasEditor final : public WSWidget
 
   private:
     std::vector<NimRect> slots_, arranged_;
-    void ArrangeFlow(NimRect area, size_t count, bool vertical, int gap);
-    void ArrangeGrid(NimRect area, size_t count, int gap);
+    std::vector<WSLayoutItem> layoutItems_;
+    std::vector<size_t> visible_;
+    void ArrangeLinear(NimRect area, bool vertical, int gap);
+    void ArrangeGrid(NimRect area, int gap);
+    void ArrangeWrap(NimRect area, int gap, bool form);
+    void ArrangeAnchors(NimRect area);
+    void PlaceItem(size_t index, NimRect allocation);
+    bool UpdateProperty(const std::wstring& key, const std::wstring& value) override;
     void Draw(NimCanvas& p) override;
     void Load() override;
 };

@@ -25,6 +25,17 @@ void WSTable::Load()
             items = {L"通知"};
         }
     }
+    LoadColumnLayout();
+    std::vector<WSRow> rows;
+    for (auto& row : Split(Get(L"rows"), L';'))
+    {
+        rows.push_back(Split(row));
+    }
+    SetRows(std::move(rows));
+}
+
+void WSTable::LoadColumnLayout()
+{
     widths_.clear();
     cells_.clear();
     for (auto& width : Split(Get(L"widths")))
@@ -34,12 +45,52 @@ void WSTable::Load()
     frozen_ = std::clamp(Integer(L"frozen"), 0, int(items.size()));
     frozenRows_ = std::max(0, Integer(L"frozenrows"));
     headers_ = Split(Get(L"headers"));
-    std::vector<WSRow> rows;
-    for (auto& row : Split(Get(L"rows"), L';'))
+}
+
+// 更新列和外观时保留应用绑定的模型、筛选状态和记录选择。
+bool WSTable::UpdateProperty(const std::wstring& key, const std::wstring& value)
+{
+    if (key == L"items")
     {
-        rows.push_back(Split(row));
+        items = Split(value);
+        column_ = std::clamp(column_, 0, std::max(0, int(items.size()) - 1));
+        sort_ = sort_ < int(items.size()) ? sort_ : -1;
+        left_ = 0;
+        editing_ = false;
+        LoadColumnLayout();
+        Rebuild();
+        return true;
     }
-    SetRows(std::move(rows));
+    if (key == L"widths")
+    {
+        widths_.clear();
+        for (const auto& width : Split(value))
+        {
+            widths_.push_back(int(std::clamp(Parse(width, 120), 36., 2000.)));
+        }
+        cells_.clear();
+        return true;
+    }
+    if (key == L"headers")
+    {
+        headers_ = Split(value);
+    }
+    else if (key == L"frozen")
+    {
+        frozen_ = std::clamp(Integer(key), 0, int(items.size()));
+        left_ = 0;
+    }
+    else if (key == L"frozenrows")
+    {
+        frozenRows_ = std::max(0, Integer(key));
+    }
+    else if (key != L"showheader" && key != L"cellselection" && key != L"sortable" && key != L"filterable" &&
+             key != L"editonclick" && key != L"selectonedit" && key != L"allowempty" && key != L"allowpaste")
+    {
+        return false;
+    }
+    Move(0);
+    return true;
 }
 
 void WSTable::SetRows(std::vector<WSRow> rows)

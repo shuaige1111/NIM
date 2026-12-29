@@ -20,7 +20,7 @@ Use CMake 3.20 or later. Run the commands from the repository root. The executab
 
 ### Windows
 
-Open an x64 MSVC developer shell with Ninja available. Replace `release` with `debug` in both commands for a debug build.
+Open an x64 MSVC developer shell with Ninja available. Replace `release` with `debug` in both commands for a debug build. Debug executables are in `bin\Debug`.
 
 ```bat
 cmake --preset release
@@ -50,10 +50,14 @@ Run `bin\WSDesigner.exe` or `./bin/WSDesigner`. Select **打开文件** (Open) t
 
 ![WSDesigner on Linux showing a selected task table, column tools and editable properties](docs/images/wsdesigner-linux.png)
 
-- Select **整页** to configure the window and root layout. Drag a selection rectangle or Ctrl-click siblings, then group them in a row, column or grid. Layouts can be nested.
+- Select **整页** to configure the window and root layout. Drag a selection rectangle or Ctrl-click siblings, then group them in a row, column or grid. Nested layouts also support wrapping, forms, stacked pages and anchoring.
 - Double-click a column title or cell to edit it. The table toolbar adds and removes rows and columns.
 - Click a property value to type, a color swatch to choose a color, or the arrows on the right to adjust a number. Select a `WSSpinBox` and change **按钮布局** to switch its button placement.
 - Select **预览** to try the controls. To paste a layout, select **导入 XML**, then **应用 XML**. Select **另存为** to save a file.
+
+## Use NIM in an application
+
+The [standalone example](examples/SDK) uses `find_package(Nim 2 CONFIG REQUIRED COMPONENTS Core UI)` and `Nim::UI`. A spin box changes the line width in a chart through an event handler on the parent container. Point `Nim_DIR` to the `nim-config` directory of a completed build or use the installed SDK prefix. Version 2 changes the binary interface. Update headers and libraries together and rebuild applications and plugins. See the [SDK guide](docs/sdk.md) and [change log](CHANGELOG.md) in Chinese.
 
 ## Find an example
 

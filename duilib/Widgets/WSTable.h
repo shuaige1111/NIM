@@ -48,6 +48,7 @@ class WS_UI_API WSTable : public WSWidget
     {
     }
     void Load() override;
+    bool UpdateProperty(const std::wstring& key, const std::wstring& value) override;
     void Draw(NimCanvas& p) override;
     bool Handle(const WSInput& e) override;
     bool KeyInput(const WSInput& e);
@@ -62,6 +63,7 @@ class WS_UI_API WSTable : public WSWidget
     {
         return tag == L"WSLayerTree" || tag == L"WSTreeGrid";
     }
+    void LoadColumnLayout();
     void SyncModel();
     void SyncSelection();
     void SelectRecord(bool extend);

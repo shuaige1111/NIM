@@ -1,4 +1,7 @@
 ﻿#include "WSFoundation.h"
+#include "WSMetadata.h"
+#include "WSEvent.h"
+#include <cwctype>
 #include "WSPaint.h"
 #include "WSOverlay.h"
 #include <sstream>
@@ -182,18 +185,31 @@ void WSWidget::Publish(const WSChange& change)
     const auto observers = listeners_;
     auto primary = changed;
     auto command = command_;
-    if (primary && change.action.rfind(L"property:", 0) != 0)
+    WSEvent event{change.action, *this, nullptr, &change};
+    auto deliver = [&]
     {
-        primary(change);
-    }
-    for (const auto& pair : observers)
-    {
-        if (listeners_.count(pair.first))
+        if (primary && change.action.rfind(L"property:", 0) != 0)
         {
-            pair.second(change);
+            primary(change);
         }
+        for (const auto& pair : observers)
+        {
+            if (listeners_.count(pair.first))
+            {
+                pair.second(change);
+            }
+        }
+    };
+    if (HasRoutes())
+    {
+        Route(event, deliver);
     }
-    if (command && (change.action == L"command" || change.action == L"change" || change.action == L"action"))
+    else
+    {
+        deliver();
+    }
+    if (!event.prevented && command &&
+        (change.action == L"command" || change.action == L"change" || change.action == L"action"))
     {
         command->Execute();
     }
@@ -261,39 +277,88 @@ bool WSCommand::Execute()
     return true;
 }
 
+std::wstring WSShortcutManager::Normalize(const std::wstring& key)
+{
+    std::wstring result;
+    for (auto c : key)
+    {
+        if (!std::iswspace(c))
+        {
+            result += wchar_t(std::towupper(c));
+        }
+    }
+    if (result.rfind(L"SHIFT+CTRL+", 0) == 0)
+    {
+        result.replace(0, 11, L"CTRL+SHIFT+");
+    }
+    return result;
+}
+
+bool WSShortcutManager::Occupied(const std::wstring& key, uintptr_t window)
+{
+    auto& keys = WSStyleState::Instance().keys;
+    auto it = keys.find({window, Normalize(key)});
+    return it != keys.end() && !it->second.expired();
+}
+
 bool WSShortcutManager::Bind(const std::wstring& key, const std::shared_ptr<WSCommand>& command,
                              uintptr_t window)
 {
-    if (!command || key.empty())
+    auto canonical = Normalize(key);
+    if (!command || canonical.empty() || Occupied(canonical, window))
     {
         return false;
     }
-    auto& slot = WSStyleState::Instance().keys[{window, key}];
-    if (!slot.expired())
-    {
-        return false;
-    }
-    slot = command;
+    WSStyleState::Instance().keys[{window, canonical}] = command;
     return true;
 }
 
 void WSShortcutManager::Remove(const std::wstring& key, uintptr_t window)
 {
-    WSStyleState::Instance().keys.erase({window, key});
+    WSStyleState::Instance().keys.erase({window, Normalize(key)});
+}
+
+void WSShortcutManager::ClearWindow(uintptr_t window)
+{
+    auto& keys = WSStyleState::Instance().keys;
+    for (auto it = keys.begin(); it != keys.end();)
+    {
+        if ((window && it->first.first == window) || it->second.expired())
+        {
+            it = keys.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 }
 
 bool WSShortcutManager::Invoke(const std::wstring& key, uintptr_t window)
 {
+    auto canonical = Normalize(key);
+    if (auto focused = WSWidget::Focused(window))
+    {
+        // 编辑器先处理常用编辑组合键，避免全局命令截走复制、粘贴和撤销。
+        static const std::set<std::wstring> editing = {L"CTRL+A", L"CTRL+C", L"CTRL+V",      L"CTRL+X",
+                                                       L"CTRL+Z", L"CTRL+Y", L"CTRL+SHIFT+Z"};
+        if (focused->tag == L"WSHotkeyEdit" ||
+            ((focused->AcceptsText() || focused->CanPaste()) && editing.count(canonical)))
+        {
+            return false;
+        }
+    }
     auto& keys = WSStyleState::Instance().keys;
     for (uintptr_t id : {window, uintptr_t(0)})
     {
-        auto it = keys.find({id, key});
+        auto it = keys.find({id, canonical});
         if (it != keys.end())
         {
             if (auto cmd = it->second.lock())
             {
                 return cmd->Execute();
             }
+            keys.erase(it);
         }
     }
     return false;
@@ -318,6 +383,10 @@ bool WSProperty::Apply(WSWidget& target, const std::wstring& name, const Value& 
             out << v;
         },
         value);
+    if (WSMetadata::Property(target.tag, name) && !WSMetadata::Validate(target.tag, name, out.str()))
+    {
+        return false;
+    }
     target.Set(name, out.str());
     return true;
 }

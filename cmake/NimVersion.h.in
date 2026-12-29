@@ -1,0 +1,16 @@
+﻿#pragma once
+#include "core/NimCoreExport.h"
+
+#define NIM_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define NIM_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define NIM_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define NIM_VERSION_STRING "@PROJECT_VERSION@"
+#define NIM_ABI_VERSION @NIM_ABI_VERSION@
+
+class NIM_CORE_API NimVersion final
+{
+  public:
+    static const char* Runtime() noexcept;
+    static unsigned Abi() noexcept;
+    static bool Compatible(unsigned abi = NIM_ABI_VERSION, unsigned minor = NIM_VERSION_MINOR) noexcept;
+};

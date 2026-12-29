@@ -129,7 +129,7 @@ XML 标签区分大小写。单个节点上的 `name` 用于查找。列表用�
 | WSTreeGrid | 用 `WSTreeModel` 或首列深度前缀显示层级，模型重排时按记录标识恢复折叠、锁定和显隐 |
 | WSDockManager | `edges` 对应各子面板。拖动标题停靠，按 Shift 拖动可在容器中浮动。用 `SaveLayout` 和 `RestoreLayout` 保存及恢复布局 |
 | WSNodeEditor | `Add`、`Connect`、`Remove` 编辑节点和连线，`Nodes`、`Links` 读取当前图 |
-| WSCanvasEditor | 自由定位使用 `positions`，自动布局用 `layout` 选择 `horizontal`、`vertical` 或 `grid`，支持嵌套 |
+| WSCanvasEditor | 自由定位使用 `positions`，自动布局支持横向、纵向、网格、换行、表单、堆叠和锚点，规则见[测量与排列](#测量与排列) |
 | WSCodeEditor | 多行输入、行号、基础 C++ 着色，双击选中整行。支持 `Find`、`Undo`、`Redo` 和 `readonly` |
 | WSDiffViewer | `Compare` 对照两段文本，上下键切换差异。对齐矩阵超过 200 万格时按行号比较 |
 | WSReportViewer | 用 `SetPages` 传入文本页，左右键翻页，滚轮浏览页内文字，Ctrl+C 复制当前页 |
@@ -234,7 +234,7 @@ if (range)
 
 ### 控件检查器
 
-配置时设置 `NIM_ENABLE_INSPECTOR=ON`。F12 打开检查器，点击拾取控件，按住 Ctrl 可继续操作。面板展示当前绘制的 WS 控件、矩形、缩放、事件和绘制耗时，可临时更改密度与强调色。层级按可见矩形和绘制顺序推断，重叠时以实际布局为准。Esc 退出。开发控件时，纯绘制更新可调用 `InvalidatePaint`，子控件位置变化使用 `InvalidateArrange`，需要重新测量时使用 `InvalidateMeasure`。
+配置时设置 `NIM_ENABLE_INSPECTOR=ON`。F12 打开检查器，点击拾取控件，按住 Ctrl 可继续操作。面板展示当前绘制的 WS 控件、矩形、缩放、事件和绘制耗时，可临时更改密度与强调色。层级取自 WS 控件的事件父节点，未注册为 WS 控件的原生容器不会单独占用一层。Esc 退出。开发控件时，纯绘制更新可调用 `InvalidatePaint`，子控件位置变化使用 `InvalidateArrange`，需要重新测量时使用 `InvalidateMeasure`。
 
 ### 数值微调与颜色
 
@@ -258,6 +258,53 @@ spin->SetButtonLayout(Layout::Sides);
 
 `Kind::Color` 用于单色，`Kind::ColorList` 用于以 `|` 分隔的颜色列表。单击色块或右侧箭头，可在弹层中选择预设颜色、调节色相、饱和度、明度和透明度，或输入 `#RRGGBB`、`#AARRGGBB`。点击确定或按 Enter 提交，按 Esc 或点击外部放弃修改。颜色列表可逐项添加、切换和移除。在设计器中单击色值文字也能直接输入。
 
+### 属性描述与事件路由
+
+`WSMetadata::Find(tag)` 返回控件注册信息，包含名称、首选尺寸、属性列表和事件名。`initial` 是新拖入控件时填充的示例数据，`defaultValue` 表示属性的默认值，空值可表示未指定或由上下文决定。`WSMetadata::Property(tag, key)` 返回属性的中文标签、说明、编辑方式和更新范围。两种查询在找不到记录时返回空指针。返回的描述由库持有。
+
+```cpp
+auto spin = WSWidget::Create(L"WSSpinBox");
+spin->Configure({});
+auto field = WSMetadata::Property(spin->tag, L"buttonlayout");
+if (field && WSMetadata::Validate(spin->tag, field->name, L"right"))
+{
+    spin->Set(field->name, L"right");
+}
+```
+
+`WSProperty::Apply` 在写入注册属性前执行校验，拒绝非法候选项、越界数值和错误颜色。直接 `Set` 保留旧接口的宽松行为。修改外观时只重绘，修改尺寸时重新测量，修改排列时重新布局。需要重新解析内容的属性仍通过 `Configure` 读取。修改表格列名、列宽或冻结行列时会保留已绑定的模型。替换行数据仍需通过控件的数据接口。
+
+宿主通过 `BindHostProperties` 同步布局与命中检测使用的字段。内置 Windows 和 Linux 宿主已完成连接。应用调用 `Set` 即可调整可见性和参与布局的尺寸，避免覆盖宿主的连接。
+
+控件事件从根节点向目标传递，再沿父链返回。两端宿主自动连接最近的 WS 父控件。自行组织非 XML 控件时使用 `SetEventParent` 建立弱引用。如下两个连接应由窗口或控制器持有。
+
+```cpp
+auto before = panel->OnEvent(L"pointer.press",
+    [this](WSEvent& event)
+    {
+        if (IsLocked(event.source))
+        {
+            event.PreventDefault();
+            event.StopPropagation();
+        }
+    }, true);
+
+auto after = panel->OnEvent(L"commit",
+    [this](WSEvent& event)
+    {
+        if (event.change)
+        {
+            SaveValue(event.source.Get(L"name"), event.change->value);
+        }
+    });
+```
+
+`IsLocked` 和 `SaveValue` 由应用提供。第三个参数为 `true` 时在捕获阶段调用。默认在目标或冒泡阶段调用。`StopPropagation` 停止向其他路由订阅者传播，`PreventDefault` 用于在捕获时阻止尚未执行的操作。已经发生的值变化不会自动回滚。事件中借用的输入、变化值和控件指针只在本次回调内有效。释放连接即退订。
+
+输入事件包含 `pointer.press`、`pointer.double`、`pointer.move`、`pointer.release`、`pointer.wheel`、`pointer.context`、`key`、`drop`、`focus` 和 `blur`。可用 `*` 接收所有路由事件。属性变更为 `property:属性名`。保留的 `changed` 和 `Subscribe` 回调在目标上执行，父控件按需通过 `OnEvent` 监听。
+
+`tabstop="false"` 使控件跳过 Tab 导航。`WSWidget::Focused(window)` 查询当前窗口的 WS 焦点。`WSShortcutManager::Occupied` 检查同一窗口中的快捷键占用，`Bind` 遇到重复项返回 false。窗口命令优先于界面线程的默认命令，编辑器保留常用的复制、粘贴和撤销组合键。
+
 ### 布局与窗口
 
 打开 [workspace.xml](../examples/WSDesigner/layouts/workspace.xml) 可以看到一个有工具栏、侧边栏、指标网格、表格和底栏的完整窗口。改变窗口大小时，工具栏和侧边栏保留指定尺寸，内容区分配剩余空间。用「整页」修改根布局与导出窗口的逻辑宽高。设计画布的实际可用区域跟随设计器窗口。
@@ -266,14 +313,31 @@ spin->SetButtonLayout(Layout::Sides);
 - **组合现有控件**。在画布空白处拖动框选，或按 Ctrl 逐个点选同一容器中的控件，再点排列方式。Ctrl+A 选中当前层全部对象。选中已有布局后可切换排列方向。
 - **嵌套与排序**。从左侧拖入布局，再把新控件或已有控件拖入容器。「前移」「后移」调整同级顺序。选中对象树中的布局，点「解除布局」可保留子控件并移除分组。解除整页布局恢复自由定位。
 - **固定尺寸与伸缩**。在横向或纵向容器中，选中子控件修改「布局尺寸」。填 `80` 表示固定 80 个逻辑像素，填 `*` 表示分配一份剩余空间，`2*` 表示两份。也可在父容器的「尺寸与权重」中批量填写 `48|*|2*`。空间不足时优先缩减弹性项。
-- **自由定位**。没有设置 `layout` 或设置为 `free` 时，`positions` 按子控件顺序保存位置和尺寸。自动布局由容器实际尺寸计算位置，导出时省略固定坐标。
+- **自由定位**。没有设置 `layout` 或设置为 `free` 时，`positions` 按子控件顺序保存位置和尺寸。锚点布局会保存参考坐标。其他自动布局按容器实际尺寸计算位置。
 
 | 属性 | 用法 |
 | --- | --- |
-| `layout` | `free`、`horizontal`、`vertical`、`grid` |
+| `layout` | `free`、`horizontal`、`vertical`、`grid`、`flow`、`form`、`stack`、`anchor` |
 | `gap`、`inset` | 自动布局的相邻间距与四边内边距，单位为逻辑像素 |
 | `tracks` | 横向布局分配宽度，纵向布局分配高度，缺省为等份 |
 | `columns` | 网格列数，默认 2，按行从左向右排列 |
+
+### 测量与排列
+
+控件通过 `Measure(available)` 返回首选逻辑尺寸，再由父容器在 `Arrange` 时分配位置。设计器和应用中的 `WSCanvasEditor` 使用同一套计算规则。独立自绘宿主可以在排列前调用 `SetLayoutItems` 提供子项的测量数据。
+
+| 位置 | 属性及行为 |
+| --- | --- |
+| 子项尺寸 | `layoutwidth`、`layoutheight` 指定首选值，`minwidth`、`minheight`、`maxwidth`、`maxheight` 限制尺寸。可用空间太小时以父容器边界为准 |
+| 子项对齐 | `alignx`、`aligny` 使用 `start`、`center`、`end` 或 `stretch` |
+| 横向与纵向 | `spacebefore` 和 `spaceafter` 在子项前后留出逻辑像素。弹性空间使用 `tracks` 中的权重和一个空容器 |
+| 网格 | `colspan`、`rowspan` 控制每个子项占用的列数和行数，默认各 1 |
+| 自动换行 | `layout="flow"` 按首选宽度装入当前行，剩余宽度不足时换行。最低行高由 `flowheight` 给出 |
+| 表单 | `layout="form"` 按标签、输入项的顺序排列，`labelwidth` 控制左列宽度，`flowheight` 控制行高 |
+| 堆叠 | `layout="stack"` 仅显示 `index` 指定的一页。C++ 调用 `SetPage` 切换，第一页序号为 0 |
+| 锚点 | `layout="anchor"` 以扣除内边距后的 `basis="800,600"` 为参考尺寸，子项的 `anchors` 可组合 left、top、right、bottom。两边同时锚定时随容器拉伸 |
+
+可以在设计器中打开 [工作区设置](../examples/WSDesigner/layouts/preferences.xml)。选中对象树里的 `pages`，把 `index` 从 0 改成 1 可在换行开关和跨行图表之间切换。调整窗口宽度时，表单标签列保留宽度，底部按钮分别贴近两端。示例只展示布局，按钮的保存及取消行为由应用绑定。
 
 ### 布局设计器
 

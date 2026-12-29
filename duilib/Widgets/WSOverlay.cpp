@@ -54,6 +54,8 @@ void WSOverlay::ShowColors(const std::shared_ptr<WSWidget>& anchor, NimRect cell
 void WSOverlay::Destroy(uintptr_t window)
 {
     Panels().erase(window);
+    WSWidget::ClearFocus(window);
+    WSShortcutManager::ClearWindow(window);
     WSInspector::Destroy(window);
 }
 

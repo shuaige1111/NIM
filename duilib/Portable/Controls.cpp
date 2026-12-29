@@ -80,6 +80,20 @@ void NimScene::PaintChart(NimCanvas& painter, NimNode& node)
 
 void NimScene::PaintNode(NimCanvas& painter, NimNode& node)
 {
+    // 初始隐藏的节点也需要重排回调，应用重新显示它时才能请求下一帧。
+    if (node.widget)
+    {
+        auto& w = *node.widget;
+        w.invalidate = [weak = std::weak_ptr<bool>(refresh_)]
+        {
+            if (auto flag = weak.lock())
+            {
+                *flag = true;
+            }
+        };
+        w.arrange = w.invalidate;
+        w.measure = w.invalidate;
+    }
     const auto r = node.rect;
     if (!node.visible || r.w <= 0 || r.h <= 0 || r.Right() < 0 || r.Bottom() < 0 || r.x >= width ||
         r.y >= height)
@@ -135,14 +149,6 @@ void NimScene::PaintNode(NimCanvas& painter, NimNode& node)
         w.window = nativeWindow;
         w.scale = nativeScale;
         w.copy = copy;
-        w.invalidate = [weak = std::weak_ptr<bool>(refresh_)]
-        {
-            if (auto flag = weak.lock())
-            {
-                *flag = true;
-            }
-        };
-        w.arrange = w.invalidate;
         w.repaint = [damage = std::weak_ptr<NimRect>(damage_)](NimRect r)
         {
             if (auto dirty = damage.lock(); dirty && r.w > 0 && r.h > 0)

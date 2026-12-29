@@ -19,6 +19,9 @@
 #endif
 
 class WSConnection;
+class WSWidget;
+struct WSEvent;
+struct WSLayoutItem;
 class WSCommand;
 
 struct WSTheme
@@ -96,13 +99,25 @@ class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
     static std::shared_ptr<WSWidget> Create(const std::wstring& tag);
     static const std::vector<std::wstring>& Tags();
     void Configure(WSProps properties);
+    // 宿主同步影响原生布局的属性。连接随宿主释放，控件可以在页面销毁后继续被应用持有。
+    using HostProperty = std::function<void(const std::wstring&, const std::wstring&)>;
+    WSConnection BindHostProperties(HostProperty sync);
     void Set(const std::wstring& key, const std::wstring& value);
     std::wstring Get(const std::wstring& key, const std::wstring& fallback = {}) const;
     const WSProps& Properties() const
     {
         return props_;
     }
+    virtual NimRect Measure(NimRect available) const;
     virtual void Arrange(NimRect bounds, size_t children);
+    bool TabStop() const;
+    void SetEventParent(const std::shared_ptr<WSWidget>& parent);
+    std::shared_ptr<WSWidget> EventParent() const;
+    using EventHandler = std::function<void(WSEvent&)>;
+    WSConnection OnEvent(const std::wstring& action, EventHandler handler, bool capture = false);
+    static std::shared_ptr<WSWidget> Focused(uintptr_t window);
+    static void ClearFocus(uintptr_t window);
+    void SetFocused(bool focused);
     virtual NimRect Slot(size_t) const
     {
         return bounds_;
@@ -146,6 +161,7 @@ class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
     void InvalidateMeasure();
     std::function<void(NimRect)> repaint;
     std::function<void()> arrange;
+    std::function<void()> measure;
     std::function<void(const WSChange&)> changed;
     std::function<void()> invalidate;
     std::function<void(const std::wstring&)> copy;
@@ -208,7 +224,21 @@ class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
     WSProps props_;
 
   private:
+    friend struct WSLayoutItem;
     friend class WSThemeManager;
+    struct RouteEntry
+    {
+        std::wstring action;
+        EventHandler handler;
+        bool capture;
+    };
+    std::weak_ptr<WSWidget> parent_;
+    std::map<size_t, RouteEntry> routes_;
+    bool HasRoutes() const;
+    bool Route(WSEvent& event, const std::function<void()>& target);
+    void Dispatch(WSEvent& event, bool capture);
+    bool HandleInput(const WSInput& event);
+    std::weak_ptr<HostProperty> hostProperty_;
     bool tracked_ = false;
     size_t serial_ = 0;
     std::map<size_t, WSListener> listeners_;

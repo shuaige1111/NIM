@@ -4,7 +4,7 @@
 
 NIM 是面向 Windows 和 Linux 的 C++17 桌面界面库。用 XML 排列控件，用 C++ 处理事件。[WSGallery](examples/WSGallery) 通过总览和 16 组交互示例展示 95 个跨平台控件。[WSDesigner](examples/WSDesigner) 可拖放控件、修改属性和预览布局。
 
-[运行示例](#运行-wsgallery) · [查找控件](#查找示例) · [公共头文件](duilib/Widgets/WSControls.h) · [应用接入指南](docs/integration.md)
+[运行示例](#运行-wsgallery) · [查找控件](#查找示例) · [公共头文件](duilib/Widgets/WSControls.h) · [应用接入指南](docs/integration.md) · [SDK 与版本](docs/sdk.md) · [变更记录](CHANGELOG.md)
 
 ## Windows 运行效果
 
@@ -20,7 +20,7 @@ NIM 是面向 Windows 和 Linux 的 C++17 桌面界面库。用 XML 排列控件
 
 ### Windows
 
-打开已配置 Ninja 的 MSVC x64 开发者命令行。需要调试时，在配置和编译命令中都使用 `debug` 预设。
+打开已配置 Ninja 的 MSVC x64 开发者命令行。需要调试时，在配置和编译命令中都使用 `debug` 预设，程序位于 `bin\Debug`。
 
 ```bat
 cmake --preset release
@@ -50,12 +50,16 @@ cmake --build --preset linux --target WSGallery WSDesigner
 
 ![Linux 版 WSDesigner，画布中的任务表格处于选中状态，右侧显示列名、列宽和表格属性](docs/images/wsdesigner-linux.png)
 
-- 点「整页」设置窗口和根布局。框选或按 Ctrl 多选同级控件后，点「横向」「纵向」或「网格」组合。不同布局可以嵌套。
+- 点「整页」设置窗口和根布局。框选或按 Ctrl 多选同级控件后，点「横向」「纵向」或「网格」组合。还可以拖入自动换行、表单、堆叠和锚点布局。
 - 双击表头或单元格直接编辑。选中表格后，用画布上方的工具栏增删行列。
 - 在右侧单击属性值输入内容。点色块选色，点数值框右侧的上下箭头微调。选中 `WSSpinBox` 后，可在「按钮布局」中切换左右按钮和右侧箭头。
 - 「预览」用于操作当前布局。「导入 XML」可粘贴布局，确认后点「应用 XML」。用「另存为」保存文件。
 
 更多操作和支持的 XML 范围见[设计器说明](docs/ws_widgets.md#布局设计器)。
+
+## 在自己的应用中使用
+
+[独立接入示例](examples/SDK) 使用 `find_package(Nim 2 CONFIG REQUIRED COMPONENTS Core UI)` 和 `Nim::UI`。示例用步进框修改折线宽度，展示了属性读取、容器布局和事件绑定。从旧版升级需同步更新头文件与动态库并重编应用。控件的[属性、布局与事件接口](docs/ws_widgets.md#属性描述与事件路由)也可直接在 C++ 中使用。
 
 ## 查找示例
 

@@ -31,8 +31,9 @@ void NimScene::Focus(NimNode* next)
         return;
     }
     auto previous = focus_ ? focus_->widget : nullptr;
+    auto focusWidget = next ? next->widget : nullptr;
     focus_ = next;
-    ++focusId;
+    const auto revision = ++focusId;
     if (onFocus)
     {
         onFocus();
@@ -40,7 +41,12 @@ void NimScene::Focus(NimNode* next)
     dirty = true;
     if (previous)
     {
-        previous->Input({WSInput::Type::Blur});
+        previous->SetFocused(false);
+    }
+    if (focusWidget && revision == focusId)
+    {
+        focusWidget->window = nativeWindow;
+        focusWidget->SetFocused(true);
     }
 }
 
@@ -465,7 +471,7 @@ void NimScene::Navigate(bool reverse)
         {
             return;
         }
-        if (node.Interactive())
+        if (node.Interactive() && (!node.widget || node.widget->TabStop()))
         {
             choices.push_back(&node);
         }
@@ -493,6 +499,10 @@ void NimScene::Navigate(bool reverse)
         i = (i + size + (reverse ? -1 : 1)) % size;
     }
     Focus(choices[i]);
+    if (!focus_)
+    {
+        return;
+    }
     for (auto* node = focus_->parent; node; node = node->parent)
     {
         if (node->maxY)
@@ -578,7 +588,7 @@ void NimScene::Key(const NimInput& event)
     {
         return;
     }
-    if (event.ctrl && event.letter)
+    if (!popup_ && !dialog && event.ctrl && event.letter)
     {
         const auto chord =
             std::wstring(event.shift ? L"Ctrl+Shift+" : L"Ctrl+") + wchar_t(event.letter - 'a' + 'A');

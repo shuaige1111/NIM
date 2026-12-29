@@ -5,6 +5,17 @@
 void WSDesigner::Bind(WSLookup lookup)
 {
     lookup_ = std::move(lookup);
+    // 统一在预览树的根节点接收子控件事件，切换对象时不重复绑定。
+    previewChanges_ =
+        rootLayout_->OnEvent(L"*",
+                             [this](WSEvent& event)
+                             {
+                                 if (mode_ == 1 && event.change && event.action.rfind(L"property:", 0) != 0)
+                                 {
+                                     Status(event.source.Get(L"name", event.source.tag) + L"    " +
+                                            event.action + L"    " + event.change->value.substr(0, 96));
+                                 }
+                             });
     BindLayout();
     BindFiles();
     BindProperties();
@@ -179,8 +190,8 @@ void WSDesigner::Remove()
 
 void WSDesigner::Add(const std::wstring& type, NimRect rect, int parent)
 {
-    const bool preset = type == L"horizontal" || type == L"vertical" || type == L"grid";
-    if (page_.items.size() >= 2048 || (!preset && !Catalog().count(type)))
+    const bool preset = WSLayout::Automatic(type);
+    if (page_.items.size() >= 2048 || (!preset && !WSMetadata::Find(type)))
     {
         return;
     }
@@ -260,14 +271,7 @@ void WSDesigner::Update(bool keep)
         auto props = item.props;
         props[L"defer"] = L"true";
         control->Configure(std::move(props));
-        // 预览只回显控件事件，不执行布局里填写的业务命令。
-        control->changed = [this, name = item.props.at(L"name")](const WSChange& change)
-        {
-            if (mode_ == 1)
-            {
-                Status(name + L"    " + change.action + L"    " + change.value.substr(0, 96));
-            }
-        };
+        control->SetEventParent(item.parent < 0 ? rootLayout_ : preview_[item.parent]);
         preview_.push_back(std::move(control));
     }
     Get<WSGridEx>(L"tree")->SetRows(std::move(rows));

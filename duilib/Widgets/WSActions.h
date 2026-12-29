@@ -3,6 +3,8 @@
 
 class WS_UI_API WSActions : public WSWidget
 {
+    friend class WSAccessibleAdapter;
+
   public:
     bool checked = false;
 

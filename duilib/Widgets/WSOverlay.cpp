@@ -1,4 +1,5 @@
-﻿#include "WSOverlay.h"
+﻿#include "duilib/Accessibility/WSAccessibility.h"
+#include "WSOverlay.h"
 #include "WSColorPanel.h"
 
 std::map<uintptr_t, WSOverlay::Panel>& WSOverlay::Panels()
@@ -57,6 +58,7 @@ void WSOverlay::Destroy(uintptr_t window)
     WSWidget::ClearFocus(window);
     WSShortcutManager::ClearWindow(window);
     WSInspector::Destroy(window);
+    WSAccessibility::Destroy(window);
 }
 
 bool WSOverlay::Active(uintptr_t window)

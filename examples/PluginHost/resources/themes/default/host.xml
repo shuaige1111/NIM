@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window size="420,320" mininfo="360,280" caption="0,0,0,38" sizebox="5,5,5,5" shadowattached="false">
+  <VBox bkcolor="white">
+    <HBox name="titlebar" height="38">
+      <Label text="NIM · Plugin" textpadding="16,0,0,0" font="body" width="stretch" align="left,vcenter" />
+      <Button name="closebtn" text="×" font="heading" width="42" height="stretch" hotcolor="hover" />
+    </HBox>
+    <WSCanvasEditor name="page" layout="vertical" inset="18" gap="8" tracks="*|44">
+      <WSMyGauge name="meter" value="62" accessibleName="负载" accessibleUnit="%" />
+      <WSExampleReading name="reading" text="负载  62%" accessibleRole="text" />
+    </WSCanvasEditor>
+  </VBox>
+</Window>

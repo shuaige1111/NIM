@@ -4,6 +4,8 @@
 
 class WS_UI_API WSTable : public WSWidget
 {
+    friend class WSAccessibleAdapter;
+
   public:
     using WSRow = std::vector<std::wstring>;
     using WSReader = std::function<WSRow(size_t)>;

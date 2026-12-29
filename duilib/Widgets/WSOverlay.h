@@ -70,6 +70,7 @@ class WS_UI_API WSInspector final
         WSWidget::WSClock::time_point start{}, previous{};
         double fps = 0, ms = 0;
         int first = 0;
+        bool accessibility = false;
     };
     static std::map<uintptr_t, Frame>& Frames();
 };

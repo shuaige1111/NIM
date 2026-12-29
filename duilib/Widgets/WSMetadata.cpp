@@ -6,7 +6,13 @@
 
 std::wstring WSMetadata::Caption(const std::wstring& field)
 {
-    static const std::map<std::wstring, std::wstring> labels = {{L"track", L"布局尺寸"},
+    static const std::map<std::wstring, std::wstring> labels = {{L"accessibleName", L"名称"},
+                                                                {L"accessibleDescription", L"说明"},
+                                                                {L"accessibleRole", L"角色"},
+                                                                {L"accessibleHidden", L"隐藏"},
+                                                                {L"accessibleUnit", L"单位"},
+                                                                {L"accessibleLabelledBy", L"关联标签"},
+                                                                {L"track", L"布局尺寸"},
                                                                 {L"minwidth", L"最小宽度"},
                                                                 {L"minheight", L"最小高度"},
                                                                 {L"maxwidth", L"最大宽度"},
@@ -180,6 +186,16 @@ WSItemDelegate WSMetadata::Rules(const std::wstring& key, const std::wstring& ta
         {L"alignx", L"stretch|start|center|end"},
         {L"aligny", L"stretch|start|center|end"},
         {L"layout", L"tabs|split|tile|cascade"}};
+    if (key == L"accessibleHidden")
+    {
+        return {Kind::Check};
+    }
+    if (key == L"accessibleRole")
+    {
+        return {
+            Kind::Choice,
+            Split(L"auto|group|button|switch|slider|spin|text|edit|table|tree|chart|progress|list|tab", L'|')};
+    }
     if (tag == L"WSCanvasEditor" && key == L"layout")
     {
         WSItemDelegate editor{
@@ -337,6 +353,10 @@ std::vector<std::wstring> WSMetadata::Split(const std::wstring& input, wchar_t d
 WSPropertyInfo::Update WSMetadata::Impact(const std::wstring& tag, const std::wstring& key)
 {
     using Update = WSPropertyInfo::Update;
+    if (key.rfind(L"accessible", 0) == 0)
+    {
+        return Update::Paint;
+    }
     static const std::set<std::wstring> paint = {
         L"name",      L"tooltip",   L"placeholder", L"enabled",  L"icon",     L"appearance",
         L"radius",    L"tabstop",   L"acceptfiles", L"accent",   L"editable", L"rowlines",
@@ -404,6 +424,10 @@ std::wstring WSMetadata::Default(const std::wstring& tag, const std::wstring& ke
                                                                   {L"viewheight", L"0.5"},
                                                                   {L"viewx", L"0"},
                                                                   {L"viewy", L"0"}};
+    if (key == L"accessibleRole")
+    {
+        return L"auto";
+    }
     if (key == L"tabstop")
     {
         const auto* info = Find(tag);
@@ -480,6 +504,11 @@ void WSMetadata::Describe(WSControlInfo& info, const std::wstring& events)
         keys.emplace_back(key);
     }
     // 宿主尺寸与自由布局位置也属于公开属性。设计器在画布上单独编辑这些值。
+    for (auto key : {L"accessibleName", L"accessibleDescription", L"accessibleRole", L"accessibleHidden",
+                     L"accessibleUnit", L"accessibleLabelledBy"})
+    {
+        keys.emplace_back(key);
+    }
     keys.emplace_back(L"margin");
     keys.emplace_back(L"width");
     keys.emplace_back(L"height");
@@ -562,6 +591,10 @@ bool WSMetadata::Validate(const std::wstring& tag, const std::wstring& key, cons
         return true;
     }
     auto editor = Editor(key, tag);
+    if (editor.valid && !editor.valid(value))
+    {
+        return fail(L"属性值未通过控件校验。");
+    }
     using Kind = WSItemDelegate::Kind;
     if (editor.type == Kind::Number)
     {

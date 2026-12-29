@@ -96,6 +96,9 @@ function(nim_install_sdk)
         configure_file("${notices}/NimNotices.h" "${sdk_headers}/NimNotices.h" COPYONLY)
     endif()
     install(FILES "${nim_generated}/core/NimVersion.h" DESTINATION include/core)
+    if(TARGET NimPlugin)
+        install(TARGETS NimPlugin EXPORT NimTargets)
+    endif()
     install(TARGETS ${modules} EXPORT NimTargets
         RUNTIME DESTINATION "${lib_dir}"
         ARCHIVE DESTINATION "${lib_dir}"
@@ -112,7 +115,7 @@ function(nim_install_sdk)
     configure_file("${nim}/cmake/NimRuntime.cmake.in" "${config_build}/${platform}/NimRuntime.cmake" @ONLY)
     write_basic_package_version_file("${config_build}/NimConfigVersion.cmake"
         VERSION "${PROJECT_VERSION}" COMPATIBILITY SameMajorVersion)
-    foreach(script IN ITEMS NimResources.cmake CompileResources.cmake NimEmbeddedResources.h.in)
+    foreach(script IN ITEMS NimPlugin.cmake NimResources.cmake CompileResources.cmake NimEmbeddedResources.h.in)
         configure_file("${nim}/cmake/${script}" "${config_build}/${script}" COPYONLY)
         install(FILES "${config_build}/${script}" DESTINATION "${config_dir}")
     endforeach()

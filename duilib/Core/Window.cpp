@@ -3,6 +3,7 @@
 #include <shellapi.h>
 #include "duilib/Platform/Win32/WSHost.h"
 #include "duilib/Platform/Win32/WSDpiScope.h"
+#include "duilib/Platform/Win32/Accessibility/WSAccessibleWin32.h"
 #include "duilib/Platform/Win32/WSWinRenderTarget.h"
 #include "duilib/Widgets/WSOverlay.h"
 
@@ -1028,6 +1029,17 @@ LRESULT Window::DoHandlMessage(UINT uMsg, WPARAM wParam, LPARAM lParam, bool& ha
             return lResult;
         }
     }
+#ifdef NIM_ENABLE_ACCESSIBILITY
+    if (uMsg == WM_GETOBJECT)
+    {
+        auto result = WSAccessibleWin32::Object(*this, wParam, lParam);
+        if (result)
+        {
+            handled = true;
+            return result;
+        }
+    }
+#endif
     if (WSHost::RouteWindow(m_hWnd, uMsg, wParam, lParam))
     {
         handled = true;
@@ -2234,6 +2246,9 @@ void Window::Paint()
     m_pRoot->Paint(m_renderContext.get(), rcPaint);
     m_pRoot->PaintChild(m_renderContext.get(), rcPaint);
     m_renderContext->SetWindowOrg(ptOldWindOrg);
+#ifdef NIM_ENABLE_ACCESSIBILITY
+    WSAccessibleWin32::Collect(*this);
+#endif
     WSHost::DrawOverlays(m_hWnd, m_renderContext.get(), rcClient);
 
     // alpha修复

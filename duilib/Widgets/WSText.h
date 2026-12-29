@@ -49,6 +49,7 @@ class WS_UI_API WSTextLayout final
     NimRect Draw(NimCanvas& canvas, NimRect field, const std::wstring& text, const WSTextCursor& cursor,
                  const WSTheme& theme, bool focused, uint32_t color);
     size_t Hit(int x) const;
+    int ScreenX(size_t position) const;
     static int Advance(wchar_t ch, int column);
 
   private:

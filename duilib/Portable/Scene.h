@@ -3,6 +3,8 @@
 
 class NimScene
 {
+    friend class WSAccessibleLinux;
+
   public:
     explicit NimScene(NimDocument& document) : document_(document)
     {

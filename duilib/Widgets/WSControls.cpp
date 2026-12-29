@@ -1,15 +1,12 @@
 ﻿#include "WSControls.h"
+#include <mutex>
+#include <sstream>
 
 // 每条注册同时声明工厂、默认尺寸、设计时示例和交互信息，工具直接读取同一份定义。
-class WSRegistry final
+class WSRegistry::Builtins final
 {
   public:
-    struct Entry
-    {
-        WSControlInfo info;
-        std::shared_ptr<WSWidget> (*create)();
-    };
-
+    using Entry = WSRegistry::Registration;
     template <class T>
     static Entry Define(const wchar_t* type, WSControlInfo info, const wchar_t* category,
                         const wchar_t* keywords, const wchar_t* events, bool container, bool tabStop)
@@ -545,45 +542,250 @@ class WSRegistry final
         };
         return entries;
     }
+};
 
-    static const Entry* Find(const std::wstring& tag)
+class WSRegistry::Storage final
+{
+  public:
+    std::mutex lock;
+    std::map<std::wstring, Registration> entries;
+    std::map<std::wstring, std::wstring> sources;
+    std::vector<std::unique_ptr<std::vector<std::wstring>>> versions;
+    Storage()
     {
-        static const auto index = []
+        auto tags = std::make_unique<std::vector<std::wstring>>();
+        for (const auto& entry : Builtins::Entries())
         {
-            std::map<std::wstring, const Entry*> result;
-            for (const auto& entry : Entries())
-            {
-                result.emplace(entry.info.tag, &entry);
-            }
-            return result;
-        }();
-        const auto it = index.find(tag);
-        return it == index.end() ? nullptr : it->second;
+            entries.emplace(entry.info.tag, entry);
+            tags->push_back(entry.info.tag);
+        }
+        versions.push_back(std::move(tags));
     }
 };
 
+WSRegistry::Storage& WSRegistry::Current()
+{
+    static Storage registry;
+    return registry;
+}
+
+bool WSRegistry::ValidName(const std::wstring& tag)
+{
+    if (tag.size() < 3 || tag.size() > 128 || tag.rfind(L"WS", 0) != 0)
+    {
+        return false;
+    }
+    for (auto ch : tag)
+    {
+        if (!((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9') ||
+              ch == L'_'))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+const WSRegistry::Registration* WSRegistry::Lookup(const std::wstring& tag)
+{
+    auto& registry = Current();
+    std::lock_guard<std::mutex> guard(registry.lock);
+    auto it = registry.entries.find(tag);
+    return it == registry.entries.end() ? nullptr : &it->second;
+}
+
+bool WSRegistry::Reserved(const std::wstring& tag)
+{
+    static const std::set<std::wstring> native = {L"WSGrid",    L"WSViewport", L"WSVisual",
+                                                  L"WSToolbar", L"WSCheck",    L"WSRadio",
+                                                  L"WSSelect",  L"WSEdit",     L"WSDate"};
+    return native.count(tag) || Lookup(tag);
+}
+
+std::wstring WSRegistry::Source(const std::wstring& tag)
+{
+    auto& registry = Current();
+    std::lock_guard<std::mutex> guard(registry.lock);
+    auto it = registry.sources.find(tag);
+    return it == registry.sources.end() ? std::wstring{} : it->second;
+}
+
+// 先准备完整描述，全部检查通过后一次性发布。初始化回调不会在注册表锁内执行。
+bool WSRegistry::RegisterBatch(std::vector<Registration> controls, const std::wstring& source,
+                               std::wstring* error)
+{
+    auto fail = [&](const std::wstring& reason)
+    {
+        if (error)
+        {
+            *error = reason;
+        }
+        return false;
+    };
+    if (error)
+    {
+        error->clear();
+    }
+    if (controls.empty())
+    {
+        return fail(L"缺少控件定义");
+    }
+    std::map<std::wstring, Registration> pending;
+    std::map<std::wstring, std::wstring> origins;
+    for (auto& control : controls)
+    {
+        auto& info = control.info;
+        const auto tag = info.tag;
+        if (!ValidName(tag) || Reserved(tag) || pending.count(tag) || !control.create)
+        {
+            return fail(L"无效或重复的控件标签 " + tag);
+        }
+        if (info.label.empty())
+        {
+            info.label = tag;
+        }
+        if (info.category.empty())
+        {
+            info.category = L"Extensions";
+        }
+        if (info.width <= 0 || info.height <= 0)
+        {
+            return fail(L"无效的首选尺寸");
+        }
+        auto properties = std::move(info.properties);
+        auto events = std::move(info.events);
+        info.properties.clear();
+        std::set<std::wstring> fields;
+        for (const auto& field : properties)
+        {
+            if (field.name.empty() || field.name.find(L',') != std::wstring::npos ||
+                !fields.insert(field.name).second)
+            {
+                return fail(L"属性名称无效或重复 " + field.name);
+            }
+            if ((L"," + info.fields + L",").find(L"," + field.name + L",") == std::wstring::npos)
+            {
+                if (!info.fields.empty())
+                {
+                    info.fields += L",";
+                }
+                info.fields += field.name;
+            }
+        }
+        WSMetadata::Describe(info, L"");
+        info.events = std::move(events);
+        for (auto& field : properties)
+        {
+            auto it = std::find_if(info.properties.begin(), info.properties.end(),
+                                   [&](const auto& item)
+                                   {
+                                       return item.name == field.name;
+                                   });
+            if (it == info.properties.end())
+            {
+                return fail(L"无法登记属性 " + field.name);
+            }
+            if (field.label.empty())
+            {
+                field.label = it->label;
+            }
+            if (field.description.empty())
+            {
+                field.description = field.label;
+            }
+            *it = std::move(field);
+        }
+        origins.emplace(tag, source.empty() ? L"application" : source);
+        pending.emplace(tag, std::move(control));
+    }
+    auto& registry = Current();
+    std::lock_guard<std::mutex> guard(registry.lock);
+    auto next = std::make_unique<std::vector<std::wstring>>(*registry.versions.back());
+    for (auto& pair : pending)
+    {
+        if (registry.entries.count(pair.first))
+        {
+            return fail(L"标签已存在 " + pair.first);
+        }
+        next->push_back(pair.first);
+    }
+    registry.versions.push_back(std::move(next));
+    registry.entries.merge(pending);
+    registry.sources.merge(origins);
+    return true;
+}
+
 const WSControlInfo* WSMetadata::Find(const std::wstring& tag)
 {
-    auto entry = WSRegistry::Find(tag);
+    auto entry = WSRegistry::Lookup(tag);
     return entry ? &entry->info : nullptr;
 }
 
 const std::vector<std::wstring>& WSWidget::Tags()
 {
-    static const auto tags = []
-    {
-        std::vector<std::wstring> result;
-        for (const auto& entry : WSRegistry::Entries())
-        {
-            result.emplace_back(entry.info.tag);
-        }
-        return result;
-    }();
-    return tags;
+    auto& registry = WSRegistry::Current();
+    std::lock_guard<std::mutex> guard(registry.lock);
+    return *registry.versions.back();
 }
 
 std::shared_ptr<WSWidget> WSWidget::Create(const std::wstring& type)
 {
-    auto entry = WSRegistry::Find(type);
-    return entry ? entry->create() : nullptr;
+    auto entry = WSRegistry::Lookup(type);
+    if (!entry)
+    {
+        return {};
+    }
+    auto instance = entry->create();
+    return instance;
+}
+
+class WSEditorFactories final
+{
+  public:
+    std::mutex lock;
+    std::map<std::wstring, WSPropertyEditorFactory::Factory> factories;
+    static WSEditorFactories& Current()
+    {
+        static WSEditorFactories state;
+        return state;
+    }
+};
+
+bool WSPropertyEditorFactory::Register(const std::wstring& name, Factory factory)
+{
+    if (!factory || name.empty())
+    {
+        return false;
+    }
+    auto& state = WSEditorFactories::Current();
+    std::lock_guard<std::mutex> guard(state.lock);
+    return state.factories.emplace(name, std::move(factory)).second;
+}
+
+bool WSPropertyEditorFactory::Create(const std::wstring& name, WSItemDelegate& editor)
+{
+    Factory factory;
+    auto& state = WSEditorFactories::Current();
+    {
+        std::lock_guard<std::mutex> guard(state.lock);
+        auto it = state.factories.find(name);
+        if (it == state.factories.end())
+        {
+            return false;
+        }
+        factory = it->second;
+    }
+    editor = factory();
+    return true;
+}
+
+WSRegistry::Editor WSPropertyEditorFactory::Find(const std::wstring& tag, const std::wstring& key)
+{
+    const auto* entry = WSRegistry::Lookup(tag);
+    if (!entry)
+    {
+        return {};
+    }
+    auto found = entry->editors.find(key);
+    return found == entry->editors.end() ? WSRegistry::Editor{} : found->second;
 }

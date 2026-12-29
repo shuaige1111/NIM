@@ -33,6 +33,7 @@ class WSDesigner final
         NimRect rect;
         Props props;
         int parent = -1;
+        std::shared_ptr<const WSXmlElement> missing;
     };
     struct Page
     {

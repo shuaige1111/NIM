@@ -1,5 +1,6 @@
 ﻿#include "WSOverlay.h"
 #include "WSMetadata.h"
+#include "duilib/Accessibility/WSAccessibility.h"
 #include "duilib/Portable/Renderer.h"
 
 std::map<uintptr_t, WSInspector::Frame>& WSInspector::Frames()
@@ -38,7 +39,10 @@ void WSInspector::Begin(uintptr_t window, NimRect region)
         return;
     }
     auto& frame = Frames().at(window);
-    frame.entries.clear();
+    if (!frame.accessibility)
+    {
+        frame.entries.clear();
+    }
     frame.region = region;
     frame.start = WSWidget::WSClock::now();
     auto delta = std::chrono::duration<double>(frame.start - frame.previous).count();
@@ -61,6 +65,10 @@ void WSInspector::Record(WSWidget& w, double elapsed)
     for (auto parent = w.EventParent(); parent; parent = parent->EventParent())
     {
         ++depth;
+    }
+    if (frame.accessibility)
+    {
+        return;
     }
     frame.entries.push_back({w.weak_from_this(), r, w.Get(L"name", w.tag), elapsed, depth});
 }
@@ -111,6 +119,14 @@ bool WSInspector::Route(uintptr_t window, const WSInput& e)
     if (e.key == WSInput::Key::Escape)
     {
         Destroy(window);
+        return true;
+    }
+    if (e.Click() && panel.Has(e.x, e.y) && e.y >= panel.y + 48 && e.y < panel.y + 82 &&
+        WSAccessibility::Enabled())
+    {
+        f.accessibility = !f.accessibility;
+        f.first = 0;
+        f.selected.reset();
         return true;
     }
     if (!panel.Has(e.x, e.y))
@@ -174,6 +190,47 @@ void WSInspector::End(uintptr_t window, NimCanvas& p, NimRect client)
     }
     auto& f = Frames().at(window);
     f.ms = std::chrono::duration<double, std::milli>(WSWidget::WSClock::now() - f.start).count();
+    if (f.accessibility)
+    {
+        if (auto tree = WSAccessibility::Tree(window))
+        {
+            f.entries.clear();
+            for (const auto& node : tree->Snapshot())
+            {
+                if (node.id == WSAccessibilityTree::Root)
+                {
+                    continue;
+                }
+                auto w = tree->Widget(node.id);
+                auto title = std::wstring(WSAccessibility::RoleName(node.role)) + L" · " + node.name;
+                if (node.state.focused)
+                {
+                    title = L"● " + title;
+                }
+                if (!node.state.enabled)
+                {
+                    title += L" [禁用]";
+                }
+                if (!node.state.password && !node.value.empty())
+                {
+                    title += L"  " + node.value.substr(0, 40);
+                }
+                f.entries.push_back({w, w ? w->Bounds() : NimRect{}, title, 0., node.depth - 1});
+                if (w && w->tag == L"WSRangeSlider")
+                {
+                    for (int i = 1; i <= 2; ++i)
+                    {
+                        auto part = tree->Node(node.id + i);
+                        if (part.id)
+                        {
+                            f.entries.push_back(
+                                {w, w->Bounds(), part.name + L" " + part.value, 0., node.depth});
+                        }
+                    }
+                }
+            }
+        }
+    }
     auto item = f.selected.lock();
     if (item)
     {
@@ -192,7 +249,11 @@ void WSInspector::End(uintptr_t window, NimCanvas& p, NimRect client)
     line(r.y + 32, std::to_wstring(f.entries.size()) + L" controls    " +
                        std::to_wstring(int(f.ms * 100) / 100.).substr(0, 5) + L" ms    " +
                        std::to_wstring(int(f.fps)) + L" fps");
-    line(r.y + 55, L"Ctrl + 单击操作控件，滚轮浏览层级", 0xff9cafd0);
+    line(r.y + 55,
+         WSAccessibility::Enabled()
+             ? (f.accessibility ? L"无障碍树    ·   点击返回控件树" : L"控件树    ·   点击查看无障碍树")
+             : L"Ctrl + 单击操作控件，滚轮浏览层级",
+         0xff9cafd0);
     int bottom = r.Bottom() - 140;
     for (int i = f.first, y = r.y + 84; i < int(f.entries.size()) && y + 24 <= bottom; ++i, y += 24)
     {
@@ -202,7 +263,8 @@ void WSInspector::End(uintptr_t window, NimCanvas& p, NimRect client)
         {
             p.Fill({r.x + 6, y, r.w - 12, 24}, 0xff30476d);
         }
-        line(y, entry.name + L"   " + std::to_wstring(int(entry.micros)) + L" µs",
+        line(y,
+             f.accessibility ? entry.name : entry.name + L"   " + std::to_wstring(int(entry.micros)) + L" µs",
              active ? 0xff77e4ca : 0xffdcdef4, std::min(60, entry.depth * 10));
     }
     p.Fill({r.x, bottom, r.w, 1}, 0xff3d4e6d);

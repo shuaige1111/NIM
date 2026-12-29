@@ -1,5 +1,7 @@
 ﻿# NIM SDK 接入与升级
 
+NIM 版本为 3.0.0。插件接口版本为 1，独立于 NIM 主版本。
+
 ## 开发时接入
 
 使用 CMake 3.20 及以上版本和 C++17。先编译 NIM 动态库，再单独配置应用工程。可以只复制 `examples/SDK` 作为独立工程，不需要把 NIM 加入应用的源码树。
@@ -31,6 +33,25 @@ cmake --build build/consumer-linux --target NimConsumer
 1. `WSMain.cpp` 是两个平台共用的入口。窗口、资源和事件循环由 `WSApplication` 管理。
 2. `resources/themes/default/global.xml` 定义全局字体与颜色。`layout.xml` 用纵向布局容纳工具栏和图表，工具栏中的步进框采用右侧上下箭头。
 3. `WSExample.h` 由两端共用。它读取图表属性说明中的默认线宽，在父容器上接收 `commit` 事件，调用 `WSProperty::Apply` 更新折线宽度。连接由示例控制器持有，销毁时自动解绑。
+
+## 第三方控件接入
+
+应用内控件可在创建窗口前调用 `WSRegistry::Register<T>` 注册类型和属性。注册成功后，布局 XML 就能使用对应的控件标签。示例见 `examples/PluginHost/WSMain.cpp` 中的 `WSExampleReading`。
+
+独立插件可参考 `examples/Plugin`。在 CMake 中引入 `Plugin` 组件，声明源码、清单和资源目录。
+
+```cmake
+find_package(Nim 3 CONFIG REQUIRED COMPONENTS Plugin)
+nim_add_plugin(NimInstruments SOURCES Plugin.cpp MANIFEST plugin.json RESOURCES resources)
+```
+
+编译后将 `plugin.json` 与插件动态库放在同一目录。运行 `NimPluginHost` 示例时，把这个目录中 `plugin.json` 的绝对路径作为唯一参数传入。请使用编译输出目录里的清单。
+
+宿主通过 `WSPluginManager::Inspect` 读取清单。确认来源可信后，依次调用 `Trust` 和 `Load`，再加载窗口布局。加载失败时，可从返回值的 `diagnostic` 字段读取原因。原生插件在宿主进程内执行，只加载来源可信的动态库。
+
+### 无障碍配置
+
+`NIM_ENABLE_ACCESSIBILITY` 默认开启。Windows 使用 UI Automation，Linux 通过 GIO 接入 AT-SPI2。若编译时开启了 `NIM_ENABLE_INSPECTOR`，可按 F12 打开检查器，切换到无障碍树查看控件信息。
 
 ## 预编译依赖
 
@@ -147,7 +168,7 @@ cmake --build build/consumer-core --target NimConsumer
 - Linux 的共享库使用 `.so.3` 加载名。Windows 保留原 DLL 名，文件属性记录产品版本。安装同一套 SDK 的全部运行库，避免搜索路径里混入其他版本。
 - `NimVersion::Runtime()` 返回已加载的核心库版本。`NimVersion::Compatible()` 检查核心库 ABI 主版本和最低次版本。它不能判断编译器、标准库、运行时或其他 DLL 是否兼容。
 - Windows 消费端使用与库兼容的 MSVC 工具链、架构和动态 CRT。Debug 对应 `/MDd`，Release 对应 `/MD`。Linux 的编译器、libstdc++ ABI 和目标系统运行库需要匹配。跨模块传递标准库对象时尤需保持一致。
-- 后续若改变已导出类的对象大小、虚表、导出签名或所有权约定，应更新 ABI 主版本。新增保持二进制兼容的接口可增加次版本。修订版本用于兼容性修复。
+- 后续若改变已导出类的对象大小、虚表、导出签名或所有权约定，应先记录 ABI 影响，版本由项目维护者决定。新增保持二进制兼容的接口可增加次版本。修订版本用于兼容性修复。
 - 对外头文件在 `cmake/NimPublicHeaders.cmake` 维护。调整公共 API 时同时更新其编译依赖、独立示例和变更说明。
 
 
@@ -156,4 +177,4 @@ cmake --build build/consumer-core --target NimConsumer
 1. 让构建目录和安装前缀与 2.x 分开。升级 `find_package` 的主版本，更新应用、插件使用的全套头文件与动态库，删除应用部署目录中混入的旧副本并重新编译。
 2. 保留现有平台宿主，或参考 `examples/SDK/WSMain.cpp` 切到统一入口。使用 `nim_add_application` 时不要重复添加 `wWinMain`、编译同一目录的资源或重复启动原生消息循环。
 3. `NimVersion::Build()` 返回核心库的操作系统、架构、编译配置、编译器和功能位。应用启动时 `WSApplication::IncompatibleModule()` 返回第一个不匹配的模块名称，成功返回空指针。它校验已加载模块的完整版本、构建配置与功能组合。只使用旧宿主时也可主动调用该接口。若操作系统加载动态库时即缺少必要的符号，应用代码还没有机会报告错误。
-4. 新增的应用、窗口、文本历史和图表数据使用独立实现对象。新增公共接口以向后兼容为优先，弃用入口使用 `NIM_DEPRECATED("替代方法")` 标注，并在变更记录中列出迁移方法。移除旧入口、调整已导出对象布局或虚函数签名时提升 ABI 主版本。
+4. 新增的应用、窗口、文本历史和图表数据使用独立实现对象。新增公共接口以向后兼容为优先，弃用入口使用 `NIM_DEPRECATED("替代方法")` 标注，并在变更记录中列出迁移方法。如需移除旧入口、调整已导出对象布局或虚函数签名，应先评估 ABI 影响并由项目维护者决定版本号。

@@ -1,0 +1,10 @@
+﻿{
+    "id": "com.example.instruments",
+    "name": "仪器仪表",
+    "version": "1.0.0",
+    "pluginApi": 1,
+    "minimumNimVersion": "3.0.0",
+    "designer": true,
+    "library": "NimInstruments",
+    "controls": ["WSMyGauge"]
+}

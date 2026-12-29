@@ -6,6 +6,7 @@
 
 int main(int argc, char** argv)
 {
+    WSPluginManager::LoadConfigured(false);
     WSApplication app;
     WSWindow window(L"NIM UI · WSGallery");
     WSGalleryData controller;

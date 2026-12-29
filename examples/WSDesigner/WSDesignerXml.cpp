@@ -313,8 +313,30 @@ std::wstring WSDesigner::ExportXml() const
         attributes(*page_.window);
         out << L">\n";
     }
+    auto preserved = [&](auto&& self, const WSXmlElement& node, int depth) -> void
+    {
+        auto indent = std::wstring(depth * 2, L' ');
+        out << indent << L"<" << node.tag;
+        attributes(node.props);
+        if (node.children.empty())
+        {
+            out << L" />\n";
+            return;
+        }
+        out << L">\n";
+        for (const auto& child : node.children)
+        {
+            self(self, child, depth + 1);
+        }
+        out << indent << L"</" << node.tag << L">\n";
+    };
     auto write = [&](auto&& self, int index, int depth) -> void
     {
+        if (index >= 0 && page_.items[index].missing)
+        {
+            preserved(preserved, *page_.items[index].missing, depth);
+            return;
+        }
         std::wstring indent(depth * 2, L' ');
         const auto& list = children_[index + 1];
         const auto& tag = index < 0 ? std::wstring(L"WSCanvasEditor") : page_.items[index].tag;
@@ -358,9 +380,9 @@ bool WSDesigner::AppendXml(Page& page, const WSXmlElement& node, int parent, Nim
     int slot = -1;
     if (!root)
     {
-        if (page.items.size() >= 2048 ||
-            (!WSMetadata::Find(node.tag) && !IsLayout(node.tag) && node.tag != L"Button" &&
-             node.tag != L"Label" && node.tag != L"Control"))
+        bool missing = !WSMetadata::Find(node.tag) && !IsLayout(node.tag) && node.tag != L"Button" &&
+                       node.tag != L"Label" && node.tag != L"Control";
+        if (page.items.size() >= 2048 || (missing && !WSRegistry::ValidName(node.tag)))
         {
             lastError_ = L"布局包含暂不支持的标签或超过 2048 个对象   " + node.tag;
             return false;
@@ -383,6 +405,13 @@ bool WSDesigner::AppendXml(Page& page, const WSXmlElement& node, int parent, Nim
         if (node.tag == L"WSCanvasEditor")
         {
             item.props.erase(L"positions");
+        }
+        // 缺少插件时不解析它的子树，防止被当作内置控件重新生成或丢弃。
+        if (missing)
+        {
+            item.missing = std::make_shared<const WSXmlElement>(node);
+            page.items.push_back(std::move(item));
+            return true;
         }
         slot = int(page.items.size());
         page.items.push_back(std::move(item));

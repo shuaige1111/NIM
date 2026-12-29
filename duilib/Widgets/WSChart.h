@@ -24,6 +24,8 @@ struct WSRange
 
 class WS_UI_API WSChart final : public WSWidget
 {
+    friend class WSAccessibleAdapter;
+
   public:
     WSChart();
     ~WSChart() override;

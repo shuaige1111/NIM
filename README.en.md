@@ -61,6 +61,10 @@ Run `bin\WSDesigner.exe` or `./bin/WSDesigner`. Select **打开文件** (Open) t
 
 The [standalone example](examples/SDK) uses `find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core UI)` and `nim_add_application`. Windows and Linux share [WSMain.cpp](examples/SDK/WSMain.cpp). `WSApplication` manages windows and the event loop. A spin box changes the line width in a chart through an event handler on the parent container. Point `Nim_DIR` to the `nim-config` directory of a completed build or use the installed SDK prefix. Version 3 changes the binary interface. Update headers and libraries together and rebuild applications and plugins. See the [SDK guide](docs/sdk.md) and [change log](CHANGELOG.md) in Chinese.
 
+## Plugins and accessibility
+
+Register a control in the application or build the [independent plugin](examples/Plugin) and [host](examples/PluginHost) using the SDK. Native plugins require explicit trust. Windows uses UI Automation and Linux uses AT-SPI2 via GIO. In a build with the inspector enabled, press F12 and select the accessibility tree. The [SDK guide](docs/sdk.md#第三方控件接入) covers registration, plugin loading and accessibility settings in Chinese.
+
 ## Find an example
 
 On the **数值与颜色** page, use the selector next to **曲线数量** to switch between buttons on both sides and stacked arrows on the right.

@@ -250,6 +250,21 @@ int WSTextLayout::Advance(wchar_t ch, int column)
     return ch == L'\t' ? 4 - column % 4 : ch < 128 ? 1 : 2;
 }
 
+int WSTextLayout::ScreenX(size_t position) const
+{
+    const auto& stops = impl_->stops;
+    const auto found = std::lower_bound(stops.begin(), stops.end(), position,
+                                        [](const auto& stop, size_t at)
+                                        {
+                                            return stop.second < at;
+                                        });
+    if (stops.empty())
+    {
+        return impl_->origin;
+    }
+    return impl_->origin + (found == stops.end() ? stops.back().first : found->first);
+}
+
 size_t WSTextLayout::Hit(int x) const
 {
     const auto& stops = impl_->stops;

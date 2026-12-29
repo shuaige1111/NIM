@@ -12,6 +12,11 @@ set(nim_ui_headers
     duilib/Portable/Renderer.h
     duilib/Widgets/WSActions.h
     duilib/Widgets/WSApplication.h
+    duilib/Widgets/WSRegistry.h
+    duilib/Accessibility/WSAccessibility.h
+    duilib/Plugins/NimPlugin.h
+    duilib/Plugins/WSPluginKit.h
+    duilib/Plugins/WSPluginManager.h
     duilib/Widgets/WSAdvanced.h
     duilib/Widgets/WSCanvasEditor.h
     duilib/Widgets/WSChart.h

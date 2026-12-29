@@ -1,5 +1,6 @@
 ﻿#include "duilib/Widgets/WSOverlay.h"
 #include "X11Window.h"
+#include "duilib/Platform/Linux/Accessibility/WSAccessibleLinux.h"
 #include "WSMonitors.h"
 #include "runtime/linux/LinuxPump.h"
 #include "duilib/Platform/Cairo/Canvas.h"
@@ -155,6 +156,11 @@ void NimX11Window::Create(const std::wstring& title, uintptr_t owner, bool modal
         throw std::runtime_error("X11 create window failed");
     }
     ConfigureWindow(title);
+#ifdef NIM_ENABLE_ACCESSIBILITY
+    accessibleTitle_ = title;
+    accessibility_ = WSAccessibleLinux::Attach(dispatcher_);
+    UpdateScreenOrigin();
+#endif
     EnableDrops();
     AttachRenderer();
     surface_ = CreateCanvas(WSRenderer::Current());
@@ -195,6 +201,20 @@ void NimX11Window::Create(const std::wstring& title, uintptr_t owner, bool modal
                       });
 }
 
+#ifdef NIM_ENABLE_ACCESSIBILITY
+void NimX11Window::UpdateScreenOrigin()
+{
+    auto cookie = xcb_translate_coordinates(Connection(), id_, screen_->root, 0, 0);
+    std::unique_ptr<xcb_translate_coordinates_reply_t, decltype(&std::free)> point(
+        xcb_translate_coordinates_reply(Connection(), cookie, nullptr), std::free);
+    if (point)
+    {
+        clientX_ = point->dst_x;
+        clientY_ = point->dst_y;
+    }
+}
+
+#endif
 void NimX11Window::Map()
 {
     xcb_map_window(Connection(), id_);
@@ -461,6 +481,12 @@ bool NimX11Window::Frame()
         scene_.nativeWindow = id_;
         scene_.nativeScale = scale_;
         scene_.Draw(surface_->Canvas());
+#ifdef NIM_ENABLE_ACCESSIBILITY
+        if (accessibility_)
+        {
+            accessibility_->Collect(scene_, {clientX_, clientY_, w_, h_}, accessibleTitle_);
+        }
+#endif
         surface_->Present(scene_.LastPaint());
         auto caret = scene_.Cursor();
         const bool editing = scene_.Editing();
@@ -605,6 +631,10 @@ void NimX11Window::Event(xcb_generic_event_t& raw)
     {
         auto& e = reinterpret_cast<xcb_configure_notify_event_t&>(raw);
         UpdateMonitor(false);
+#ifdef NIM_ENABLE_ACCESSIBILITY
+        UpdateScreenOrigin();
+        scene_.Invalidate();
+#endif
         if (e.width != w_ || e.height != h_)
         {
             w_ = e.width;

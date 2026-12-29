@@ -6,6 +6,7 @@
 
 int main(int argc, char** argv)
 {
+    WSPluginManager::LoadConfigured(true);
     WSApplication app;
     WSWindow window(L"NIM UI · WSDesigner");
     WSDesigner controller;

@@ -3,6 +3,8 @@
 
 class WS_UI_API WSEditor : public WSWidget
 {
+    friend class WSAccessibleAdapter;
+
   public:
     bool AcceptsText() const override
     {

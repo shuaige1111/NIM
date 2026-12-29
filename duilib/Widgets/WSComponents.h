@@ -52,6 +52,8 @@ class WS_UI_API WSPanelBase : public WSWidget
 
 class WS_UI_API WSInputField : public WSEditor
 {
+    friend class WSAccessibleAdapter;
+
   public:
     bool Validate() const;
 

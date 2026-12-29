@@ -3,6 +3,8 @@
 
 class WS_UI_API WSNumeric : public WSWidget
 {
+    friend class WSAccessibleAdapter;
+
   public:
     double Value() const
     {

@@ -93,6 +93,8 @@ struct WSChange
 
 class WS_UI_API WSWidget : public std::enable_shared_from_this<WSWidget>
 {
+    friend class WSAccessibleAdapter;
+
   public:
     using WSProps = std::map<std::wstring, std::wstring>;
     using WSClock = std::chrono::steady_clock;

@@ -62,6 +62,20 @@ void WSDesigner::BindProperties()
         {
             auto name = Get(L"attribute")->text;
             auto value = Get(L"content")->text;
+            if (auto* item = Current(); item && !item->missing && !pageSelected_ && e.action == L"command")
+            {
+                if (auto edit = WSPropertyEditorFactory::Find(item->tag, name))
+                {
+                    auto before = Active();
+                    auto object = item->props.at(L"name");
+                    value = Value(*item, name);
+                    if (!edit(value) || Active() != before || !Current() ||
+                        Current()->props.at(L"name") != object)
+                    {
+                        return;
+                    }
+                }
+            }
             Apply(name, value);
         }
     };
@@ -72,6 +86,7 @@ void WSDesigner::BindProperties()
         if (e.action == L"input")
         {
             detailRow_ = -1;
+            Get(L"apply")->Set(L"text", L"应用属性");
             Get<WSMdiArea>(L"detail")->Reopen(0);
         }
     };
@@ -98,6 +113,8 @@ void WSDesigner::ShowField(int row)
     auto* item = Current();
     bool valid = (item || pageSelected_) && row >= 0 && row < int(fields_.size());
     const std::wstring key = valid ? fields_[row] : L"";
+    auto custom = valid && item && !pageSelected_ && WSPropertyEditorFactory::Find(item->tag, key);
+    Get(L"apply")->Set(L"text", custom ? L"打开属性编辑器" : L"应用属性");
     Get(L"attribute")->Set(L"text", key);
     auto value = valid ? (pageSelected_ ? PageValue(key) : ColumnField(key)) : L"";
     Get(L"content")->Set(L"text", value);
@@ -109,8 +126,8 @@ void WSDesigner::ShowField(int row)
         // 明细区选用右侧箭头。仅在数值或量程变化时同步，避免长按被回写打断。
         auto spin = Get<WSSpinBox>(L"number");
         int current = Integer(value, int(editor.initial));
-        auto minimum = std::to_wstring(int(editor.minimum));
-        auto maximum = std::to_wstring(int(editor.maximum));
+        auto minimum = std::to_wstring(int(std::clamp(editor.minimum, -100000000., 100000000.)));
+        auto maximum = std::to_wstring(int(std::clamp(editor.maximum, -100000000., 100000000.)));
         if (spin->Get(L"min") != minimum || spin->Get(L"max") != maximum)
         {
             spin->Configure({{L"buttonlayout", L"right"},
@@ -218,6 +235,14 @@ void WSDesigner::Describe(bool keep)
                 add(L"spaceafter");
             }
         }
+        if (WSMetadata::Find(item->tag))
+        {
+            for (auto key : {L"accessibleName", L"accessibleDescription", L"accessibleRole",
+                             L"accessibleHidden", L"accessibleUnit", L"accessibleLabelledBy"})
+            {
+                add(key);
+            }
+        }
         for (const auto& pair : item->props)
         {
             add(pair.first);
@@ -239,6 +264,17 @@ void WSDesigner::Describe(bool keep)
     {
         auto& key = fields_[i];
         auto title = key == L"items" && item && IsTable(item->tag) ? L"列名" : Caption(key);
+        if (item && !WSRegistry::Source(item->tag).empty())
+        {
+            if (const auto* field = WSMetadata::Property(item->tag, key))
+            {
+                title = field->label;
+            }
+        }
+        if (key.rfind(L"accessible", 0) == 0)
+        {
+            title = L"无障碍 · " + title;
+        }
         if (key == L"track" && item)
         {
             title = L"布局尺寸";
@@ -248,7 +284,12 @@ void WSDesigner::Describe(bool keep)
             title = L"网格列数";
         }
         rows.push_back({title, pageSelected_ ? PageValue(key) : ColumnField(key)});
-        grid->SetRowDelegate(i, Delegate(key, pageSelected_ ? L"WSCanvasEditor" : item->tag));
+        auto editor = Delegate(key, pageSelected_ ? L"WSCanvasEditor" : item->tag);
+        if (item && item->missing)
+        {
+            editor.type = WSItemDelegate::Kind::ReadOnly;
+        }
+        grid->SetRowDelegate(i, editor);
     }
     grid->SetRows(std::move(rows));
     ShowField(-1);
@@ -265,6 +306,10 @@ bool WSDesigner::Apply(const std::wstring& key, const std::wstring& value)
     if (pageSelected_ && mode_ == 0)
     {
         return ApplyPage(key, value);
+    }
+    if (current && current->missing)
+    {
+        return reject(L"插件未加载，保留原始控件内容。");
     }
     if (mode_ != 0 || !current || !Name(key))
     {

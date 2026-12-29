@@ -27,13 +27,14 @@ add_library(NimDui SHARED
     duilib/Platform/X11/Input.cpp
     duilib/Platform/X11/WSDrop.cpp
     duilib/Platform/Linux/Resources.cpp
+    duilib/Platform/Linux/WSPluginLoader.cpp
     duilib/Platform/Linux/WSFileDialogLinux.cpp
     duilib/Platform/Cairo/Canvas.cpp)
 add_library(Nim::UI ALIAS NimDui)
 target_include_directories(NimDui PUBLIC "$<BUILD_INTERFACE:${nim}>" "$<INSTALL_INTERFACE:include>")
 target_compile_features(NimDui PUBLIC cxx_std_17)
 target_link_options(NimDui PRIVATE -Wl,-z,defs)
-target_link_libraries(NimDui PUBLIC NimBase NimCore PRIVATE OpenSSL::Crypto LibXml2::LibXml2 PkgConfig::XCB)
+target_link_libraries(NimDui PUBLIC NimBase NimCore PRIVATE ${CMAKE_DL_LIBS} OpenSSL::Crypto LibXml2::LibXml2 PkgConfig::XCB)
 
 # 安装了开发包时从系统取得头文件和链接参数。当前 WSL 也支持仅解压到构建目录的头文件。
 set(NIM_LINUX_DEPS "" CACHE PATH "Root of locally extracted development packages")
@@ -61,4 +62,18 @@ pkg_check_modules(NIM_MONITORS QUIET IMPORTED_TARGET x11 xrandr>=1.5)
 if(NIM_MONITORS_FOUND)
     target_link_libraries(NimDui PRIVATE PkgConfig::NIM_MONITORS)
     target_compile_definitions(NimDui PRIVATE NIM_XRANDR=1)
+endif()
+
+if(NIM_ENABLE_ACCESSIBILITY)
+    target_sources(NimDui PRIVATE
+        duilib/Platform/Linux/Accessibility/WSAccessibleLinux.cpp
+        duilib/Platform/Linux/Accessibility/WSAtspi.cpp
+        duilib/Platform/Linux/Accessibility/WSAtspiMethods.cpp
+        duilib/Platform/Linux/Accessibility/WSAtspiSchema.cpp)
+    if(NIM_LINUX_DEPS)
+        target_link_libraries(NimDui PRIVATE -l:libgio-2.0.so.0)
+    else()
+        pkg_check_modules(NIM_GIO REQUIRED IMPORTED_TARGET gio-2.0)
+        target_link_libraries(NimDui PRIVATE PkgConfig::NIM_GIO)
+    endif()
 endif()

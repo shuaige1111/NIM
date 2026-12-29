@@ -61,6 +61,10 @@ cmake --build --preset linux --target WSGallery WSDesigner
 
 [独立接入示例](examples/SDK) 使用 `find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core UI)` 和 `nim_add_application`。Windows 与 Linux 共用 [WSMain.cpp](examples/SDK/WSMain.cpp)，由 `WSApplication` 管理窗口和消息循环。示例用步进框修改折线宽度，展示了属性读取、容器布局和事件绑定。从旧版升级需同步更新头文件与动态库并重编应用。控件的[属性、布局与事件接口](docs/ws_widgets.md#属性描述与事件路由)也可直接在 C++ 中使用。
 
+## 控件扩展与无障碍
+
+可在应用内注册控件，也可使用独立的 [插件 SDK 示例](examples/Plugin) 和 [插件宿主](examples/PluginHost)。插件按清单显式信任。Windows 使用 UI Automation，Linux 使用 AT-SPI2。启用检查器后按 F12 切换到无障碍树。[SDK 接入指南](docs/sdk.md#第三方控件接入)介绍了控件注册、插件加载和无障碍配置。
+
 ## 查找示例
 
 在「数值与颜色」页，可在「曲线数量」旁切换左右按钮和右侧箭头。

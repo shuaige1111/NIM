@@ -28,7 +28,12 @@ void WSDesigner::FilterPalette(const std::wstring& query)
     types.insert(types.end(), tags.begin(), tags.end());
     for (const auto& tag : types)
     {
-        auto title = Definition(tag).label + L" " + tag;
+        const auto& spec = Definition(tag);
+        auto title = spec.label + L" " + tag + L" " + spec.category + L" " + spec.keywords;
+        if (!WSRegistry::Source(tag).empty())
+        {
+            title += L" 第三方控件";
+        }
         if (query.empty() || std::search(title.begin(), title.end(), query.begin(), query.end(),
                                          [](wchar_t a, wchar_t b)
                                          {
@@ -89,7 +94,9 @@ void WSDesigner::DrawPalette(NimCanvas& p, NimRect r)
                                                               : L"box";
         WSPainter::Icon(p, {r.x + 7, y + 13, 18, 18}, icon, t.accent);
         p.Text({r.x + 35, y + 2, r.w - 45, 22}, Definition(tag).label, t.ink, 13, 0, true);
-        p.Text({r.x + 35, y + 22, r.w - 45, 18}, tag, t.muted, 11);
+        auto caption =
+            WSRegistry::Source(tag).empty() ? tag : L"扩展 · " + Definition(tag).category + L" / " + tag;
+        p.Text({r.x + 35, y + 22, r.w - 45, 18}, caption, t.muted, 11);
     }
     if (count > visible)
     {
@@ -336,7 +343,13 @@ void WSDesigner::PaintItem(NimCanvas& p, int index, NimRect rect)
     }
     w->Arrange(rect, list.size());
     p.Save(rect);
-    if (IsLayout(item.tag) || item.tag == L"Label" || item.tag == L"Control")
+    if (item.missing || (!WSRegistry::Source(item.tag).empty() && w->tag != item.tag))
+    {
+        p.Fill(rect, w->theme.panel);
+        p.Stroke(rect, w->theme.warning);
+        p.Text(rect.Inset(6, 0), L"控件不可用 · " + item.tag, w->theme.warning, w->theme.font, 1);
+    }
+    else if (IsLayout(item.tag) || item.tag == L"Label" || item.tag == L"Control")
     {
         p.Fill(rect, w->theme.surface);
         p.Text(rect.Inset(6, 0), w->text, w->theme.ink, w->theme.font);

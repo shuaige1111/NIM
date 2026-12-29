@@ -5,6 +5,8 @@
 // 编辑器保存原文，行号和语法颜色只在绘制时生成。
 class WS_UI_API WSCodeEditor final : public WSWidget
 {
+    friend class WSAccessibleAdapter;
+
   public:
     WSCodeEditor() : WSWidget(L"WSCodeEditor")
     {

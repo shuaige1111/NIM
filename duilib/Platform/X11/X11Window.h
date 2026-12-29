@@ -10,6 +10,7 @@
 #endif
 
 class WSWindowSurface;
+class WSAccessibleLinux;
 class NimX11Window final : private WSRenderTarget
 {
   public:
@@ -55,6 +56,12 @@ class NimX11Window final : private WSRenderTarget
     int blocked_ = 0;
     bool active_ = false, maximized_ = false, closed_ = false;
     int rootX_ = 0, rootY_ = 0;
+#ifdef NIM_ENABLE_ACCESSIBILITY
+    std::shared_ptr<WSAccessibleLinux> accessibility_;
+    std::wstring accessibleTitle_;
+    int clientX_ = 0, clientY_ = 0;
+    void UpdateScreenOrigin();
+#endif
     uint32_t lastClick_ = 0;
     int lastX_ = 0, lastY_ = 0;
     xcb_cursor_t cursors_[3]{};

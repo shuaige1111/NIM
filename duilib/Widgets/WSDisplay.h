@@ -7,7 +7,7 @@ class WS_UI_API WSDisplay : public WSWidget
     bool Tick(WSClock::time_point now) override;
     bool Animated() const override
     {
-        return tag == L"WSSpinner" || (tag == L"WSToast" && !hidden_);
+        return tag == L"WSSpinner" || (tag == L"WSToast" && !hidden_ && Integer(L"duration", 3200) > 0);
     }
 
   protected:

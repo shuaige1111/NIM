@@ -1,11 +1,17 @@
 ﻿#include "NimEmbeddedResources.h"
 #include "WSGalleryData.h"
 #include <duilib/Widgets/WSApplication.h>
+#ifdef NIM_DESKTOP_COMPONENTS
+#include "ui_components/WSDesktop.h"
+#endif
 #include <iostream>
 #include <stdexcept>
 
 int main(int argc, char** argv)
 {
+#ifdef NIM_DESKTOP_COMPONENTS
+    WSDialogs::Install();
+#endif
     WSPluginManager::LoadConfigured(false);
     WSApplication app;
     WSWindow window(L"NIM UI · WSGallery");

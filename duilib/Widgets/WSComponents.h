@@ -8,6 +8,8 @@ class WS_UI_API WSActionButton : public WSWidget
     bool Animated() const override;
     bool Tick(WSClock::time_point now) override;
     void Activate();
+    using Presenter = std::function<bool(WSActionButton&, const std::vector<std::wstring>&, WSOverlay::Result)>;
+    static void SetPresenter(Presenter presenter);
 
   protected:
     explicit WSActionButton(const std::wstring& type) : WSWidget(type)

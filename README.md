@@ -35,7 +35,7 @@ bin\WSGallery.exe
 ```bash
 sudo apt install build-essential pkg-config libxcb1-dev libcairo2-dev libpango1.0-dev \
     libxkbcommon-x11-dev libxcb-xkb-dev libarchive-dev libxml2-dev libssl-dev \
-    libfontconfig1-dev fonts-noto-cjk zenity
+    libfontconfig1-dev libglib2.0-dev libxext-dev fonts-noto-cjk zenity
 ```
 
 ```bash
@@ -60,6 +60,12 @@ cmake --build --preset linux --target WSGallery WSDesigner
 ## 在自己的应用中使用
 
 [独立接入示例](examples/SDK) 使用 `find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core UI)` 和 `nim_add_application`。Windows 与 Linux 共用 [WSMain.cpp](examples/SDK/WSMain.cpp)，由 `WSApplication` 管理窗口和消息循环。示例用步进框修改折线宽度，展示了属性读取、容器布局和事件绑定。从旧版升级需同步更新头文件与动态库并重编应用。控件的[属性、布局与事件接口](docs/ws_widgets.md#属性描述与事件路由)也可直接在 C++ 中使用。
+
+## 桌面组件与浏览器
+
+[桌面组件示例](examples/Components) 展示独立消息框、模态窗口、多级菜单、文件多选、浮动提示、通知中心和托盘。构建目标为 `WSDesktopExample`。使用方法见 [SDK 接入指南](docs/sdk.md#桌面组件)。
+
+[浏览器示例](examples/Browser) 支持离屏绘制和原生子窗口，并演示网页与 C++ 双向通信。配置时加 `-DNIM_WITH_CEF=ON`，再编译 `WSBrowserExample`。首次配置可自动获取对应平台的 CEF 发行包，也可以指定 `NIM_CEF_ROOT`。详见 [浏览器使用说明](docs/sdk.md#cef-浏览器)。
 
 ## 控件扩展与无障碍
 

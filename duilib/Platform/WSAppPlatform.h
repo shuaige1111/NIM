@@ -6,10 +6,14 @@ class WSNativeWindow
   public:
     virtual ~WSNativeWindow() = default;
     virtual void Show() = 0;
+    virtual void Activate() = 0;
+    virtual void SetVisible(bool visible) = 0;
+    virtual void PlacePopup(int x, int y, bool passive) = 0;
     virtual void CloseWindow() = 0;
     virtual bool Alive() const = 0;
     virtual uintptr_t Handle() const = 0;
     virtual WSScreen Screen() const = 0;
+    virtual NimRect ClientPixels() const = 0;
     virtual std::shared_ptr<WSWidget> Lookup(const std::wstring& name) = 0;
     virtual bool FocusWidget(const std::wstring& name) = 0;
     std::function<void()> closed;

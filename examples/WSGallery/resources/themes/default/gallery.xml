@@ -261,7 +261,7 @@
                   <Label class="section" text="弹出内容" />
                   <HBox height="38" childmargin="10">
                     <WSPopup name="popup" text="菜单" items="复制|粘贴|重命名|删除" />
-                    <WSMessageBox name="msg" text="确认框" title="继续当前操作？" items="继续|取消" />
+                    <WSMessageBox name="msg" text="确认框" kind="question" title="继续当前操作？" content="可以继续编辑，也可以取消并返回当前页面。" items="继续|取消" />
                     <WSDialog name="dialogDemo" text="对话框" title="选择一个操作" items="新建|打开|取消" />
                   </HBox>
                   <HBox height="38" childmargin="10">

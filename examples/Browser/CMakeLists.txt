@@ -1,0 +1,6 @@
+﻿cmake_minimum_required(VERSION 3.20)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(WSBrowserExample LANGUAGES CXX)
+    find_package(Nim 3 CONFIG REQUIRED COMPONENTS CEF)
+endif()
+nim_add_browser_application(WSBrowserExample SOURCES WSMain.cpp RESOURCES resources)

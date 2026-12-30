@@ -10,6 +10,12 @@
 // 选择窗口是本控件启动的子进程。宿主提前销毁时只关闭自己持有的那一个。
 WSFileDialog::~WSFileDialog()
 {
+    Cancel();
+}
+
+void WSFileDialog::Cancel()
+{
+    state_ = State::Cancelled;
     CloseOutput();
     if (child_ <= 0)
     {
@@ -24,6 +30,7 @@ WSFileDialog::~WSFileDialog()
         }
     }
     g_spawn_close_pid(child_);
+    child_ = 0;
 }
 
 void WSFileDialog::CloseOutput()
@@ -38,8 +45,22 @@ void WSFileDialog::CloseOutput()
 // 参数逐项传给桌面选择窗口，路径中的空格和引号不交给 shell 解释。
 void WSFileDialog::Show(const WSRequest& request)
 {
+    if (state_ == State::Pending)
+    {
+        return;
+    }
+    state_ = State::Failed;
+    paths_.clear();
+    bytes_.clear();
+    path_.clear();
+    multiple_ = request.multiple && !request.save;
     std::vector<std::string> args{"zenity", "--file-selection", "--modal",
                                   "--title=" + NimResources::Utf8(request.title)};
+    if (multiple_)
+    {
+        args.emplace_back("--multiple");
+        args.emplace_back("--separator=\x1f");
+    }
     if (request.owner)
     {
         args.push_back("--attach=" + std::to_string(request.owner));
@@ -49,14 +70,18 @@ void WSFileDialog::Show(const WSRequest& request)
         args.emplace_back("--save");
         args.emplace_back("--confirm-overwrite");
     }
-    if (!request.directory.empty() || request.save)
+    if (!request.directory.empty() || !request.fileName.empty() || request.save)
     {
         auto folder = NimResources::Utf8(request.directory);
         if (!folder.empty() && folder.back() != '/')
         {
             folder += '/';
         }
-        if (request.save && !request.extensions.empty())
+        if (!request.fileName.empty())
+        {
+            folder += NimResources::Utf8(request.fileName);
+        }
+        else if (request.save && !request.extensions.empty())
         {
             folder += "layout" + NimResources::Utf8(request.extensions.front());
         }
@@ -171,7 +196,18 @@ WSFileDialog::State WSFileDialog::Poll()
         }
         if (!bytes_.empty())
         {
-            path_ = NimResources::Wide(bytes_);
+            size_t start = 0;
+            while (start < bytes_.size())
+            {
+                auto end = multiple_ ? bytes_.find('\x1f', start) : std::string::npos;
+                paths_.push_back(NimResources::Wide(bytes_.substr(start, end - start)));
+                if (end == std::string::npos)
+                {
+                    break;
+                }
+                start = end + 1;
+            }
+            path_ = paths_.front();
             state_ = State::Selected;
         }
     }

@@ -1,0 +1,29 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window size="676,466" mininfo="620,444" caption="0,0,0,46" shadowattached="false">
+  <VBox bkcolor="paper">
+    <HBox name="titlebar" height="46" bkcolor="white">
+      <Label text="NIM  ·  桌面组件" textpadding="18,0,0,0" font="heading" width="stretch" align="left,vcenter" />
+      <Button name="closebtn" text="×" font="heading" width="46" height="stretch" hotcolor="hover" />
+    </HBox>
+    <VBox padding="22,18,22,18" childmargin="12">
+      <Label text="窗口和操作" height="26" font="heading" />
+      <HBox height="44" childmargin="10">
+        <WSMessageBox name="message" text="确认操作" kind="question" title="@confirm" content="是否继续编辑当前文档？" items="继续|取消" />
+        <WSDialog name="dialog" text="模态窗口" layoutfile="dialog.xml" modal="true" />
+        <WSButton name="single" text="单实例窗口" />
+        <WSButton name="menu" text="多级菜单" />
+      </HBox>
+      <Label text="文件和目录" height="26" font="heading" />
+      <WSFilePicker name="files" height="40" multiple="true" extensions=".xml;.txt" placeholder="打开多个 XML 或文本文件" />
+      <WSDirectoryPicker name="folder" height="40" />
+      <Label text="通知和状态" height="26" font="heading" />
+      <HBox height="44" childmargin="10">
+        <WSButton name="toast" text="浮动提示" />
+        <WSButton name="notify" text="桌面通知" />
+        <WSButton name="center" text="通知中心" />
+        <WSButton name="tray" text="切换托盘" />
+      </HBox>
+      <WSRenderView name="status" height="40" />
+    </VBox>
+  </VBox>
+</Window>

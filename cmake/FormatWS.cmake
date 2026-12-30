@@ -3,6 +3,14 @@
 # 覆盖库内维护的 WS 控件、绘制适配和示例，避免批量改写第三方源码。
 get_filename_component(nim "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 file(GLOB sources
+    "${nim}/ui_components/*.h"
+    "${nim}/ui_components/*/*.h"
+    "${nim}/ui_components/*/*.cpp"
+    "${nim}/ui_components/Platform/*/*.cpp"
+    "${nim}/ui_components/Platform/*/*.h"
+    "${nim}/examples/Components/*.cpp"
+    "${nim}/examples/Browser/*.cpp"
+    "${nim}/cmake/NimBrowserMain.cpp"
     "${nim}/core/WS*.h"
     "${nim}/core/WS*.cpp"
     "${nim}/core/NimVersion.cpp"
@@ -31,7 +39,7 @@ file(GLOB sources
     "${nim}/examples/WSDesigner/WS*.cpp"
     "${nim}/examples/WSGallery/WS*.h"
     "${nim}/examples/WSGallery/WS*.cpp")
-file(GLOB_RECURSE layouts "${nim}/examples/SDK/resources/*.xml" "${nim}/examples/WSDesigner/layouts/*.xml" "${nim}/examples/WSGallery/resources/*.xml" "${nim}/examples/WSDesigner/resources/*.xml")
+file(GLOB_RECURSE layouts "${nim}/examples/Components/resources/*.xml" "${nim}/examples/Browser/resources/*.xml" "${nim}/examples/SDK/resources/*.xml" "${nim}/examples/WSDesigner/layouts/*.xml" "${nim}/examples/WSGallery/resources/*.xml" "${nim}/examples/WSDesigner/resources/*.xml")
 
 find_program(WS_FORMATTER NAMES clang-format-18 clang-format-17 clang-format-16 clang-format-15 clang-format
     HINTS "${nim}/build/author-tools" "$ENV{VSINSTALLDIR}/VC/Tools/Llvm/x64/bin"

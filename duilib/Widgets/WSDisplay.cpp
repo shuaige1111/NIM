@@ -16,7 +16,7 @@ bool WSDisplay::Tick(WSClock::time_point now)
     auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - start_).count();
     if (tag == L"WSToast")
     {
-        if (elapsed < Integer(L"duration", 3200))
+        if (Integer(L"duration", 3200) <= 0 || elapsed < Integer(L"duration", 3200))
         {
             return false;
         }

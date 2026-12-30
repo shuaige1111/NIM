@@ -49,7 +49,9 @@ void WSFiles::Browse()
     request.folder = FoldersOnly();
     request.save = !request.folder && Get(L"mode") == L"save";
     request.showHidden = hidden_;
-    request.title = Get(L"title", request.folder ? L"选择文件夹" : L"打开文件");
+    request.multiple = Flag(L"multiple") && !request.save;
+    request.fileName = Get(L"filename");
+    request.title = Get(L"title", request.folder ? L"选择文件夹" : request.save ? L"另存为" : L"打开文件");
     request.directory = directory_;
     request.extensions = extensions_;
     auto dialog = std::make_shared<WSFileDialog>();
@@ -98,9 +100,31 @@ bool WSFiles::FinishDialog()
         change.action = L"cancel";
         change.value = Selection();
     }
-    else if (state == State::Selected && SetSelection(dialog->Result()))
+    else if (state == State::Selected)
     {
-        change = {L"pick", 0, -1, Selection()};
+        // 多选时先验证所有路径，遇到文件被移走就保留原来的整组选项。
+        auto previous = paths;
+        auto folder = directory_;
+        std::vector<std::wstring> accepted;
+        for (const auto& path : dialog->Results())
+        {
+            if (!SetSelection(path))
+            {
+                break;
+            }
+            accepted.push_back(paths.front());
+        }
+        if (accepted.empty() || accepted.size() != dialog->Results().size())
+        {
+            paths = std::move(previous);
+            directory_ = std::move(folder);
+            change = {L"invalid", -1, -1, error_};
+        }
+        else
+        {
+            paths = std::move(accepted);
+            change = {L"pick", 0, -1, Selection()};
+        }
     }
     else
     {

@@ -9,6 +9,7 @@
 #include "WSDisplay.h"
 #include "WSColor.h"
 #include "WSFiles.h"
+#include "duilib/Platform/WSFileDialog.h"
 #include "WSChart.h"
 #include "WSFoundation.h"
 #include "WSApplication.h"

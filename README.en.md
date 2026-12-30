@@ -37,7 +37,7 @@ Use an X11 or XWayland session. On Ubuntu, install the development packages you 
 ```bash
 sudo apt install build-essential pkg-config libxcb1-dev libcairo2-dev libpango1.0-dev \
     libxkbcommon-x11-dev libxcb-xkb-dev libarchive-dev libxml2-dev libssl-dev \
-    libfontconfig1-dev fonts-noto-cjk zenity
+    libfontconfig1-dev libglib2.0-dev libxext-dev fonts-noto-cjk zenity
 ```
 
 ```bash
@@ -60,6 +60,12 @@ Run `bin\WSDesigner.exe` or `./bin/WSDesigner`. Select **打开文件** (Open) t
 ## Use NIM in an application
 
 The [standalone example](examples/SDK) uses `find_package(Nim 3 CONFIG REQUIRED COMPONENTS Core UI)` and `nim_add_application`. Windows and Linux share [WSMain.cpp](examples/SDK/WSMain.cpp). `WSApplication` manages windows and the event loop. A spin box changes the line width in a chart through an event handler on the parent container. Point `Nim_DIR` to the `nim-config` directory of a completed build or use the installed SDK prefix. Version 3 changes the binary interface. Update headers and libraries together and rebuild applications and plugins. See the [SDK guide](docs/sdk.md) and [change log](CHANGELOG.md) in Chinese.
+
+## Desktop components and browser
+
+Build `WSDesktopExample` to explore [dialogs, menus and desktop notifications](examples/Components). The example covers modal windows, multiple file selection, queued toasts, notification history and the system tray.
+
+The [browser example](examples/Browser) demonstrates two-way messaging between JavaScript and C++. Configure with `-DNIM_WITH_CEF=ON` and build `WSBrowserExample`. CMake downloads the matching official CEF distribution unless you set `NIM_CEF_ROOT` to an extracted SDK. Set `browsermode` to `offscreen` or `native` in the layout before opening the window. The [SDK guide](docs/sdk.md#cef-浏览器) contains setup details in Chinese.
 
 ## Plugins and accessibility
 

@@ -183,9 +183,25 @@ class WSWindow::Impl
     std::function<bool(WSWindow&, WSNativeWindow*, bool, const Ready&)> open;
     std::weak_ptr<Impl> parent;
     std::vector<std::shared_ptr<WSWindow>> children;
+    static std::map<uintptr_t, WSWindow*>& Windows()
+    {
+        thread_local std::map<uintptr_t, WSWindow*> windows;
+        return windows;
+    }
+    uintptr_t registered = 0;
+    std::vector<std::function<void()>> closing;
     void Release()
     {
         open = {};
+        if (registered)
+        {
+            auto it = Windows().find(registered);
+            if (it != Windows().end() && it->second == owner)
+            {
+                Windows().erase(it);
+            }
+            registered = 0;
+        }
         if (native)
         {
             native->closed = {};
@@ -196,6 +212,19 @@ class WSWindow::Impl
         }
         children.clear();
         native.reset();
+        auto callbacks = std::move(closing);
+        closing.clear();
+        for (auto& callback : callbacks)
+        {
+            try
+            {
+                callback();
+            }
+            catch (...)
+            {
+                NimLog::Error("ui.window.close.callback");
+            }
+        }
         // 关闭后保留调度器副本，已排队任务由弱引用和窗口存活状态过滤。
     }
 };
@@ -242,9 +271,53 @@ WSScreen WSWindow::Screen() const
     return IsOpen() ? impl_->native->Screen() : WSScreen{};
 }
 
+NimRect WSWindow::ClientPixels() const
+{
+    return IsOpen() ? impl_->native->ClientPixels() : NimRect{};
+}
+
 uintptr_t WSWindow::Handle() const
 {
     return IsOpen() ? impl_->native->Handle() : 0;
+}
+
+void WSWindow::OnClosed(std::function<void()> callback)
+{
+    if (callback && IsOpen())
+    {
+        impl_->closing.push_back(std::move(callback));
+    }
+}
+
+WSWindow* WSWindow::FromHandle(uintptr_t handle)
+{
+    auto& windows = Impl::Windows();
+    auto it = windows.find(handle);
+    return it != windows.end() && it->second->IsOpen() ? it->second : nullptr;
+}
+
+void WSWindow::Activate()
+{
+    if (IsOpen())
+    {
+        impl_->native->Activate();
+    }
+}
+
+void WSWindow::SetVisible(bool visible)
+{
+    if (IsOpen())
+    {
+        impl_->native->SetVisible(visible);
+    }
+}
+
+void WSWindow::PlacePopup(int x, int y, bool passive)
+{
+    if (IsOpen())
+    {
+        impl_->native->PlacePopup(x, y, passive);
+    }
 }
 
 void WSWindow::Close()
@@ -315,6 +388,8 @@ class WSApplication::Impl
             {
                 throw std::runtime_error("Could not create NIM window");
             }
+            state->registered = window.Handle();
+            WSWindow::Impl::Windows()[state->registered] = &window;
             state->open = [this](auto& child, auto* owner, bool blocked, const auto& init)
             {
                 return Open(child, owner, blocked, init);

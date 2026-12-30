@@ -34,6 +34,81 @@ cmake --build build/consumer-linux --target NimConsumer
 2. `resources/themes/default/global.xml` 定义全局字体与颜色。`layout.xml` 用纵向布局容纳工具栏和图表，工具栏中的步进框采用右侧上下箭头。
 3. `WSExample.h` 由两端共用。它读取图表属性说明中的默认线宽，在父容器上接收 `commit` 事件，调用 `WSProperty::Apply` 更新折线宽度。连接由示例控制器持有，销毁时自动解绑。
 
+## 桌面组件
+
+在已有应用中使用 `find_package(Nim 3 CONFIG REQUIRED COMPONENTS Components)`，调用 `nim_add_application(MyDesktop COMPONENTS SOURCES main.cpp RESOURCES resources)`。已有目标可以链接 `Nim::Components` 并调用 `nim_copy_runtime(MyDesktop Components)`。公共入口为 `ui_components/WSDesktop.h`。完整示例在 `examples/Components`。
+
+```cpp
+WSDialogs::Install();
+WSMessageOptions options;
+options.title = L"关闭文档";
+options.content = L"是否保存这次编辑？";
+options.kind = WSMessageKind::Question;
+options.buttons = {L"保存", L"不保存", L"取消"};
+WSDialogs::Message(window, options, [](int result)
+{
+    if (result == 0)
+    {
+        // 在这里保存文档。
+    }
+});
+```
+
+在界面线程调用 `WSDialogs::Install()` 后，已有的消息框、对话框、菜单栏和弹出菜单可以打开独立窗口。需要窗口内弹层时设置 `presentation="inline"`。可向 `Install` 传入语言查询函数，标题、正文和按钮中以 `@` 开头的文字按资源 ID 查询。未安装时保留原有弹层行为。
+
+| 需求 | 接口和行为 |
+| --- | --- |
+| 消息框 | `WSDialogs::Message` 接受信息、警告、错误或询问类型。按钮下标从 0 开始，关闭窗口返回 -1。最多 8 个按钮 |
+| 自定义对话框 | `WSDialogs::Open` 读取布局文件，传入 `modal` 选择是否禁用父窗口。命名为 `accept` 和 `cancel` 的按钮分别返回 0 和 -1。其他按钮调用 `WSDialogs::Finish` 返回自定义结果 |
+| 文件和文件夹 | `WSDialogs::Files` 在父窗口的消息循环里发起选择。结果为状态和路径列表。打开文件或文件夹时可启用 `multiple`。保存时设置 `save` 和 `fileName`。扩展名用 `.xml` 这样的后缀。Linux 需要 Zenity |
+| 窗口管理 | `WSWindowManager::Register` 登记组与 ID。`ShowOnce` 可重新激活已打开的窗口。`Find` 和 `All` 返回借用指针，关闭后自动注销。`CloseAll` 可按组关闭 |
+| 菜单 | `WSMenu::Show` 的锚点是父窗口客户区逻辑坐标。传入 `WSMenuItem` 树，支持图标、禁用、勾选、分隔、嵌套菜单和键盘选择。取消时 ID 为空。保存 `WSMenu::Bind` 返回的连接使快捷键持续生效 |
+| 提示 | `WSNotification::Toast` 按父窗口排队显示，支持顶部、居中、底部、右下角。持续时间为毫秒，0 表示等候关闭。用 `Dismiss` 关闭当前提示 |
+| 桌面通知 | `WSNotification::Send` 请求系统通知，服务不可用时回退到浮动提示。`ShowCenter` 显示进程内最近 100 条通知，`Clear` 清空历史 |
+| 托盘 | 保持 `WSTrayIcon` 对象存活。Windows 使用系统托盘。Linux 优先使用 StatusNotifierItem，再尝试 XEmbed。确认 `Show` 返回 true 后再隐藏主窗口 |
+| 阴影和圆角 | `WSShadow::Apply` 请求系统阴影。Windows 由 DWM 处理，Linux 由桌面合成器决定阴影效果。安装 X11、Xext 开发包后可使用 X Shape 圆角裁剪 |
+
+`WSMenu::Load` 可以从内存中的 XML 创建菜单，读取成功后将结果交给 `Show`。传入布局资源中的菜单内容时先将其解码为宽字符串。每次显示时都可以调整菜单项状态。
+
+```xml
+<Menu>
+  <Item text="文档" icon="file">
+    <Item id="new" text="新建" shortcut="Ctrl+N" />
+    <Item id="save" text="保存" enabled="false" />
+  </Item>
+  <Separator />
+  <Item id="status" text="显示状态栏" checked="true" />
+</Menu>
+```
+
+## CEF 浏览器
+
+`NIM_WITH_CEF` 默认关闭。打开后会构建 `Nim::CEF` 动态库。配置时可通过 `NIM_CEF_ROOT` 指定官方二进制发行包的解压目录，其中应包含 `include`、`Release` 和 `Resources`。未指定时会从官方发行站下载当前平台对应的最小包并校验 SHA-256。下载与解压仅发生在构建目录内。
+
+| 平台 | 编译浏览器示例 |
+| --- | --- |
+| Windows，MSVC 开发者终端 | `cmake --preset release -DNIM_WITH_CEF=ON`，然后执行 `cmake --build --preset release --target WSBrowserExample` |
+| Linux，X11 或 XWayland | `cmake --preset linux -DNIM_WITH_CEF=ON`，然后执行 `cmake --build --preset linux --target WSBrowserExample` |
+
+使用独立 SDK 时可以复制 `examples/Browser`。通过以下方式配置 CMake，消费工程无需包含 CEF 头文件。
+
+```cmake
+find_package(Nim 3 CONFIG REQUIRED COMPONENTS CEF)
+nim_add_browser_application(MyBrowser SOURCES WSMain.cpp RESOURCES resources)
+```
+
+应用实现 `int WSBrowserApplication::Run()`，在其中初始化 `WSApplication` 并打开主窗口。入口会先分派子进程，在 UI 线程调度 CEF 消息。退出时关闭浏览器并等待关闭回调。Windows 运行与应用 DLL 同名的 EXE，由官方启动器传递沙箱信息。构建时自动将 `chrome_elf.dll` 放在 EXE 同级，启动器在进入应用代码前就需要它。`libcef.dll` 和浏览器资源保留在 `cef` 子目录。Linux 保留 Chromium 的系统沙箱，运行环境需要允许相应的用户命名空间或提供管理员配置的沙箱。保留程序旁边完整的 `cef` 子目录、许可文件和语言资源。CEF 的进程锁按应用名隔离，Windows 使用 `%LOCALAPPDATA%/NIM/<应用名>/CEF`，Linux 使用 `$XDG_CACHE_HOME/NIM/<应用名>/CEF` 或用户目录下的 `.cache/NIM/<应用名>/CEF`。
+
+```xml
+<WSBrowser name="web" browsermode="offscreen" url="about:blank" zoomfactor="1" framerate="30" />
+```
+
+- `offscreen` 通过控件画布绘制网页和网页下拉弹层，支持宿主布局、缩放、鼠标、键盘和输入法提交。帧率范围为 1 到 60。需要浏览器原生子窗口时，在创建前指定 `browsermode="native"`。原生子窗口会遮挡同一区域的父窗口绘制内容。
+- `LoadURL` 加载地址，`LoadHTML` 加载内存 HTML。`GoBack`、`GoForward`、`Reload`、`Stop` 用于导航。`SetZoom` 接受 0.25 到 5 倍。`Download` 请求保存文件。`DevTools` 控制开发者工具。
+- `address`、`title`、`loading`、`loaded`、`popup`、`download` 和 `error` 通过控件事件交付。页面申请新窗口时，宿主收到 `popup` 事件，自行决定是否导航。
+- 页面调用 `window.nimPostMessage(text)` 向宿主发送字符串。先用 `OnMessage` 指定允许的来源和处理函数。空来源仅允许该控件通过 `LoadHTML` 装入的页面。远程页面指定完整的 HTTP 或 HTTPS 来源，包括非默认端口。只接受主框架的消息。`PostToPage` 将回复放在页面 `nimmessage` 事件的 `detail` 字段中。`ExecuteJavaScript` 只用于应用自己提供的脚本。
+- 设计器共用浏览器属性定义，显示静态预览。编辑布局不会启动浏览器或访问页面。
+
 ## 第三方控件接入
 
 应用内控件可在创建窗口前调用 `WSRegistry::Register<T>` 注册类型和属性。注册成功后，布局 XML 就能使用对应的控件标签。示例见 `examples/PluginHost/WSMain.cpp` 中的 `WSExampleReading`。
@@ -69,6 +144,8 @@ cmake --build build/consumer
 | --- | --- |
 | `include/core/NimVersion.h` | 编译时版本、ABI 主版本、运行时查询接口 |
 | `include/duilib/Widgets/WSControls.h` | 控件、属性描述、事件、布局的公共入口 |
+| `include/ui_components/WSDesktop.h` | 桌面窗口、通知、菜单和文件对话框 |
+| `include/ui_components/Browser/WSBrowser.h` | 启用浏览器时提供的控件和应用入口 |
 | `include/notices/<平台>` | 当前平台的声明头文件，界面库目标自动加入搜索路径 |
 | `lib/<系统>-<架构>/<配置>` | DLL、导入库或 SO 及所需的随库数据 |
 | `lib/cmake/Nim` | 可移动的 CMake 配置、目标和资源函数 |

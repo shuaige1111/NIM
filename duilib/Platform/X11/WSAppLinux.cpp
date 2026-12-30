@@ -115,6 +115,18 @@ class WSLinuxWindow final : public WSNativeWindow
     {
         window_.Map();
     }
+    void Activate() override
+    {
+        window_.Activate();
+    }
+    void SetVisible(bool visible) override
+    {
+        window_.SetVisible(visible);
+    }
+    void PlacePopup(int x, int y, bool passive) override
+    {
+        window_.PlacePopup(x, y, passive);
+    }
     void CloseWindow() override
     {
         window_.RequestClose();
@@ -126,6 +138,10 @@ class WSLinuxWindow final : public WSNativeWindow
     uintptr_t Handle() const override
     {
         return window_.Handle();
+    }
+    NimRect ClientPixels() const override
+    {
+        return window_.ClientPixels();
     }
     WSScreen Screen() const override
     {

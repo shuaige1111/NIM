@@ -1,5 +1,19 @@
 ﻿#include "WSComponents.h"
 
+class WSButtonPresenter final
+{
+  public:
+    static WSActionButton::Presenter& Current()
+    {
+        thread_local WSActionButton::Presenter presenter;
+        return presenter;
+    }
+};
+void WSActionButton::SetPresenter(Presenter presenter)
+{
+    WSButtonPresenter::Current() = std::move(presenter);
+}
+
 bool WSActionButton::Checked() const
 {
     return Command() ? Command()->Checked() : checked_;
@@ -68,16 +82,20 @@ void WSActionButton::Expand()
         entries = modal ? std::vector<std::wstring>{L"确定", L"取消"} : std::vector<std::wstring>{L"关闭"};
     }
     auto weak = std::weak_ptr<WSActionButton>(std::static_pointer_cast<WSActionButton>(shared_from_this()));
-    WSOverlay::Show(
-        shared_from_this(), std::move(entries),
-        [weak](int i, const std::wstring& label)
+    WSOverlay::Result result = [weak](int i, const std::wstring& label)
+    {
+        if (auto self = weak.lock())
         {
-            if (auto self = weak.lock())
-            {
-                self->Publish({i < 0 ? L"cancel" : L"command", i, self->selected, label});
-            }
-        },
-        Get(L"title", modal ? text : L""), modal, Integer(L"popupwidth", modal ? 360 : 230));
+            self->Publish({i < 0 ? L"cancel" : L"command", i, self->selected, label});
+        }
+    };
+    auto presenter = WSButtonPresenter::Current();
+    if (presenter && presenter(*this, entries, result))
+    {
+        return;
+    }
+    WSOverlay::Show(shared_from_this(), std::move(entries), std::move(result),
+                    Get(L"title", modal ? text : L""), modal, Integer(L"popupwidth", modal ? 360 : 230));
 }
 
 void WSActionButton::Activate()

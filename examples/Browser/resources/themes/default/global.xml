@@ -1,0 +1,10 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Global>
+  <Font id="body" name="Microsoft YaHei UI" size="14" default="true" />
+  <Font id="heading" name="Microsoft YaHei UI" size="17" bold="true" />
+  <TextColor name="textdefaultcolor" value="#FF183047" />
+  <TextColor name="muted" value="#FF587086" />
+  <TextColor name="white" value="#FFFFFFFF" />
+  <TextColor name="paper" value="#FFF3F6FA" />
+  <TextColor name="hover" value="#FFE4EDF5" />
+</Global>

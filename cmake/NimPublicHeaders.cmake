@@ -8,6 +8,7 @@ set(nim_core_headers
     core/WSVisualData.h)
 
 set(nim_ui_headers
+    duilib/Platform/WSFileDialog.h
     duilib/Portable/Canvas.h
     duilib/Portable/Renderer.h
     duilib/Widgets/WSActions.h

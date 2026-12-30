@@ -47,13 +47,36 @@ class WSWinWindow final : public ui::WindowImplBase, public WSNativeWindow
     }
     void Show() override
     {
-        CenterWindow();
+        if (!popup_)
+        {
+            CenterWindow();
+        }
         if (owner_ && ::IsWindowEnabled(owner_))
         {
             ::EnableWindow(owner_, FALSE);
             restore_ = true;
         }
-        ::ShowWindow(GetHWND(), SW_SHOW);
+        SetVisible(true);
+    }
+    void Activate() override
+    {
+        ::ShowWindow(GetHWND(), ::IsIconic(GetHWND()) ? SW_RESTORE : SW_SHOW);
+        ::SetForegroundWindow(GetHWND());
+    }
+    void SetVisible(bool visible) override
+    {
+        ::ShowWindow(GetHWND(), visible ? (passive_ ? SW_SHOWNOACTIVATE : SW_SHOW) : SW_HIDE);
+    }
+    void PlacePopup(int x, int y, bool passive) override
+    {
+        popup_ = true;
+        passive_ = passive;
+        const auto hwnd = GetHWND();
+        const auto style = ::GetWindowLongPtrW(hwnd, GWL_STYLE);
+        ::SetWindowLongPtrW(hwnd, GWL_STYLE, (style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+        auto ex = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW;
+        ::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, passive ? ex | WS_EX_NOACTIVATE : ex);
+        ::SetWindowPos(hwnd, HWND_TOP, x, y, 0, 0, SWP_FRAMECHANGED | SWP_NOSIZE | SWP_NOACTIVATE);
     }
     void CloseWindow() override
     {
@@ -66,6 +89,14 @@ class WSWinWindow final : public ui::WindowImplBase, public WSNativeWindow
     uintptr_t Handle() const override
     {
         return reinterpret_cast<uintptr_t>(GetHWND());
+    }
+    NimRect ClientPixels() const override
+    {
+        RECT area{};
+        POINT origin{};
+        ::GetClientRect(GetHWND(), &area);
+        ::ClientToScreen(GetHWND(), &origin);
+        return {origin.x, origin.y, area.right, area.bottom};
     }
     WSScreen Screen() const override
     {
@@ -105,6 +136,14 @@ class WSWinWindow final : public ui::WindowImplBase, public WSNativeWindow
         }
         return hit;
     }
+    LRESULT OnKillFocus(UINT msg, WPARAM w, LPARAM l, BOOL& handled) override
+    {
+        if (popup_ && !passive_)
+        {
+            Close();
+        }
+        return ui::WindowImplBase::OnKillFocus(msg, w, l, handled);
+    }
     void OnFinalMessage(HWND hwnd) override
     {
         finished_ = true;
@@ -125,6 +164,7 @@ class WSWinWindow final : public ui::WindowImplBase, public WSNativeWindow
     std::wstring layout_;
     HWND owner_ = nullptr;
     bool restore_ = false, finished_ = false;
+    bool popup_ = false, passive_ = false;
 };
 
 class WSWinApplication final : public WSAppPlatform, private nbase::FrameworkThread

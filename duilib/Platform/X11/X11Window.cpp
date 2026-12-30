@@ -201,23 +201,65 @@ void NimX11Window::Create(const std::wstring& title, uintptr_t owner, bool modal
                       });
 }
 
-#ifdef NIM_ENABLE_ACCESSIBILITY
-void NimX11Window::UpdateScreenOrigin()
+NimRect NimX11Window::ClientPixels() const
 {
     auto cookie = xcb_translate_coordinates(Connection(), id_, screen_->root, 0, 0);
     std::unique_ptr<xcb_translate_coordinates_reply_t, decltype(&std::free)> point(
         xcb_translate_coordinates_reply(Connection(), cookie, nullptr), std::free);
-    if (point)
-    {
-        clientX_ = point->dst_x;
-        clientY_ = point->dst_y;
-    }
+    return {point ? point->dst_x : 0, point ? point->dst_y : 0, w_, h_};
+}
+
+#ifdef NIM_ENABLE_ACCESSIBILITY
+void NimX11Window::UpdateScreenOrigin()
+{
+    auto rect = ClientPixels();
+    clientX_ = rect.x;
+    clientY_ = rect.y;
 }
 
 #endif
+
 void NimX11Window::Map()
 {
-    xcb_map_window(Connection(), id_);
+    SetVisible(true);
+}
+
+void NimX11Window::Activate()
+{
+    SetVisible(true);
+    Request("_NET_ACTIVE_WINDOW", 1, XCB_CURRENT_TIME);
+    xcb_flush(Connection());
+}
+
+void NimX11Window::SetVisible(bool visible)
+{
+    if (visible)
+    {
+        xcb_map_window(Connection(), id_);
+        if (popup_ && !passive_)
+        {
+            xcb_set_input_focus(Connection(), XCB_INPUT_FOCUS_PARENT, id_, XCB_CURRENT_TIME);
+        }
+    }
+    else
+    {
+        xcb_unmap_window(Connection(), id_);
+    }
+    xcb_flush(Connection());
+}
+
+void NimX11Window::PlacePopup(int x, int y, bool passive)
+{
+    popup_ = true;
+    passive_ = passive;
+    uint32_t bypass = 1;
+    xcb_change_window_attributes(Connection(), id_, XCB_CW_OVERRIDE_REDIRECT, &bypass);
+    auto kind = Atom(passive ? "_NET_WM_WINDOW_TYPE_NOTIFICATION" : "_NET_WM_WINDOW_TYPE_POPUP_MENU");
+    xcb_change_property(Connection(), XCB_PROP_MODE_REPLACE, id_, Atom("_NET_WM_WINDOW_TYPE"), XCB_ATOM_ATOM,
+                        32, 1, &kind);
+    const uint32_t geometry[] = {uint32_t(x), uint32_t(y), XCB_STACK_MODE_ABOVE};
+    xcb_configure_window(Connection(), id_,
+                         XCB_CONFIG_WINDOW_X | XCB_CONFIG_WINDOW_Y | XCB_CONFIG_WINDOW_STACK_MODE, geometry);
     xcb_flush(Connection());
 }
 
@@ -694,6 +736,11 @@ void NimX11Window::Event(xcb_generic_event_t& raw)
             break;
         }
         active_ = kind == XCB_FOCUS_IN;
+        if (!active_ && popup_ && !passive_)
+        {
+            RequestClose();
+            break;
+        }
         if (active_)
         {
             UpdateMonitor(true);

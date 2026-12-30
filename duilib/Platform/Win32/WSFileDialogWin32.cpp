@@ -34,6 +34,10 @@ WSFileDialog::~WSFileDialog() = default;
 void WSFileDialog::Show(const WSRequest& request)
 {
     using Microsoft::WRL::ComPtr;
+    state_ = State::Failed;
+    paths_.clear();
+    path_.clear();
+    multiple_ = request.multiple && !request.save;
     WSDialogApartment apartment;
     if (!apartment.Ready())
     {
@@ -68,6 +72,14 @@ void WSFileDialog::Show(const WSRequest& request)
     else
     {
         options |= FOS_FILEMUSTEXIST;
+    }
+    if (multiple_)
+    {
+        options |= FOS_ALLOWMULTISELECT;
+    }
+    if (!request.fileName.empty())
+    {
+        dialog->SetFileName(request.fileName.c_str());
     }
     if (request.showHidden)
     {
@@ -107,25 +119,53 @@ void WSFileDialog::Show(const WSRequest& request)
     }
 
     auto owner = reinterpret_cast<HWND>(request.owner);
+    active_ = dialog.Get();
     const HRESULT hr = dialog->Show(::IsWindow(owner) ? owner : nullptr);
+    active_ = nullptr;
     if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED))
     {
         state_ = State::Cancelled;
         return;
     }
-    ComPtr<IShellItem> item;
-    if (FAILED(hr) || FAILED(dialog->GetResult(item.GetAddressOf())))
+    if (FAILED(hr))
     {
         return;
     }
-    PWSTR path = nullptr;
-    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path)
+    ComPtr<IShellItemArray> selected;
+    DWORD count = 1;
+    if (multiple_)
     {
-        return;
+        ComPtr<IFileOpenDialog> open;
+        if (FAILED(dialog.As(&open)) || FAILED(open->GetResults(&selected)) ||
+            FAILED(selected->GetCount(&count)) || !count)
+        {
+            return;
+        }
     }
-    std::unique_ptr<wchar_t, decltype(&::CoTaskMemFree)> release(path, ::CoTaskMemFree);
-    path_ = path;
+    std::vector<std::wstring> paths;
+    for (DWORD i = 0; i < count; ++i)
+    {
+        ComPtr<IShellItem> item;
+        PWSTR path = nullptr;
+        if (FAILED(multiple_ ? selected->GetItemAt(i, &item) : dialog->GetResult(&item)) ||
+            FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path)
+        {
+            return;
+        }
+        std::unique_ptr<wchar_t, decltype(&::CoTaskMemFree)> release(path, ::CoTaskMemFree);
+        paths.emplace_back(path);
+    }
+    paths_ = std::move(paths);
+    path_ = paths_.front();
     state_ = State::Selected;
+}
+
+void WSFileDialog::Cancel()
+{
+    if (active_)
+    {
+        static_cast<IFileDialog*>(active_)->Close(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+    }
 }
 
 WSFileDialog::State WSFileDialog::Poll()

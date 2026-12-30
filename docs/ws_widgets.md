@@ -118,7 +118,7 @@ XML 标签区分大小写。单个节点上的 `name` 用于查找。列表用�
 | WSButtonGroup、WSSplitButton、WSMenuBar | `items` 指定选项，菜单的 `groups` 每组对应一个一级菜单。操作事件为 `command` |
 | WSHyperlink、WSRating | 链接由应用处理 `command`。评分的 `max` 范围为 1 至 10 |
 | WSPopup、WSPopover、WSTeachingTip | 用 `items title popupwidth` 设置窗口内的选项、标题和宽度 |
-| WSMessageBox、WSDialog | 窗口内模态选项面板，按 Esc 取消，按 Enter 选取当前项 |
+| WSMessageBox、WSDialog | 默认显示窗口内模态选项面板。调用 `WSDialogs::Install()` 后支持独立窗口，`presentation="inline"` 保留原有弹层 |
 | WSBadge、WSAvatar、WSDivider | 徽标、文字头像、分隔线，`direction="vertical"` 使用竖线 |
 | WSCard、WSExpander、WSDrawer | 子控件按垂直顺序分配空间。`expanded` 设置展开状态，抽屉支持 `side`、`panelwidth` |
 | WSSkeleton、WSLoading、WSInfoBar、WSToolTip | 加载动画使用 `active`，信息条支持关闭，提示文字占据布局中的矩形 |

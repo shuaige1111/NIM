@@ -155,7 +155,8 @@ NimDocument::Font NimDocument::Typeface(const std::string& name) const
 // 共享原来的主题和表单，先应用样式，再让节点自己的属性覆盖样式。
 std::unique_ptr<NimNode> NimDocument::Load(const std::string& path) const
 {
-    NimXml xml(resources_.Layout(path));
+    // 库内的短布局直接使用内存 XML，其他布局仍从当前主题加载。
+    NimXml xml(!path.empty() && path.front() == '<' ? path : resources_.Layout(path));
     auto build = [&](auto&& self, xmlNode* node) -> std::unique_ptr<NimNode>
     {
         auto n = std::make_unique<NimNode>();

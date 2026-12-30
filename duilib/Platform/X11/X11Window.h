@@ -21,6 +21,9 @@ class NimX11Window final : private WSRenderTarget
     void Show(const std::wstring& title);
     void Create(const std::wstring& title, uintptr_t owner, bool modal);
     void Map();
+    void Activate();
+    void SetVisible(bool visible);
+    void PlacePopup(int x, int y, bool passive);
     void RequestClose();
     void Block(bool value);
     bool Service();
@@ -33,6 +36,7 @@ class NimX11Window final : private WSRenderTarget
         return id_;
     }
     WSScreen Screen() const;
+    NimRect ClientPixels() const;
     std::function<void()> onClosed;
 
   private:
@@ -53,6 +57,7 @@ class NimX11Window final : private WSRenderTarget
     std::unique_ptr<WSWindowSurface> candidate_;
     std::unique_ptr<WSWindowSurface> pending_;
     bool managed_ = false;
+    bool popup_ = false, passive_ = false;
     int blocked_ = 0;
     bool active_ = false, maximized_ = false, closed_ = false;
     int rootX_ = 0, rootY_ = 0;

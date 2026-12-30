@@ -1,0 +1,6 @@
+﻿cmake_minimum_required(VERSION 3.20)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(WSDesktopExample LANGUAGES CXX)
+    find_package(Nim 3 CONFIG REQUIRED COMPONENTS Components)
+endif()
+nim_add_application(WSDesktopExample COMPONENTS SOURCES WSMain.cpp RESOURCES resources)

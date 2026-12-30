@@ -70,9 +70,18 @@ class WS_UI_API WSWindow final
         return std::dynamic_pointer_cast<T>(Find(name));
     }
     bool Focus(const std::wstring& name);
+    // 注册关闭回调。窗口与子控件释放后只通知一次。
+    void OnClosed(std::function<void()> callback);
+    static WSWindow* FromHandle(uintptr_t handle);
+    void Activate();
+    void SetVisible(bool visible);
+    // 在就绪回调中指定弹出窗口的屏幕像素位置。提示窗口可以保留原来的焦点。
+    void PlacePopup(int x, int y, bool passive = false);
     void Close();
     bool IsOpen() const;
     WSScreen Screen() const;
+    // 客户区左上角和大小都使用屏幕物理像素。
+    NimRect ClientPixels() const;
     uintptr_t Handle() const;
     // 子窗口由应用持有，关闭后继续持有的句柄会变成无效窗口。
     std::shared_ptr<WSWindow> Open(const std::wstring& layout, const std::wstring& title, Ready ready = {},

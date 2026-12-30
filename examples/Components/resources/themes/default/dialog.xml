@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window size="412,212" caption="0,0,0,46" shadowattached="false">
+  <VBox bkcolor="paper">
+    <HBox name="titlebar" height="46" bkcolor="white">
+      <Label text="NIM  ·  编辑备注" textpadding="18,0,0,0" font="heading" width="stretch" align="left,vcenter" />
+      <Button name="closebtn" text="×" font="heading" width="46" height="stretch" hotcolor="hover" />
+    </HBox>
+    <VBox padding="18,16,18,16" childmargin="12">
+      <WSClearEdit name="note" height="40" placeholder="输入备注" />
+      <HBox height="42" childmargin="10">
+        <Box />
+        <WSButton name="cancel" text="取消" width="94" />
+        <WSButton name="accept" text="保存" appearance="primary" width="94" />
+      </HBox>
+    </VBox>
+  </VBox>
+</Window>

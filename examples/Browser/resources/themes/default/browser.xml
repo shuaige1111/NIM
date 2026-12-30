@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Window size="1024,704" mininfo="760,480" caption="0,0,0,46" shadowattached="false">
+  <VBox bkcolor="white">
+    <HBox name="titlebar" height="46" bkcolor="white">
+      <Label text="NIM  ·  浏览器" textpadding="18,0,0,0" font="heading" width="stretch" align="left,vcenter" />
+      <Button name="closebtn" text="×" font="heading" width="46" height="stretch" hotcolor="hover" />
+    </HBox>
+    <HBox height="58" padding="14,8,14,8" childmargin="6" bkcolor="paper">
+      <WSIconButton name="back" icon="arrow-left" width="40" />
+      <WSIconButton name="next" icon="arrow-right" width="40" />
+      <WSIconButton name="refresh" icon="refresh-cw" width="40" />
+      <WSClearEdit name="address" placeholder="输入 https 地址" />
+      <WSButton name="go" text="前往" width="70" appearance="primary" />
+      <WSButton name="home" text="示例页" width="82" />
+      <WSButton name="tools" text="开发工具" width="98" />
+    </HBox>
+    <WSBrowser name="web" browsermode="offscreen" framerate="30" accessibleName="网页" />
+  </VBox>
+</Window>

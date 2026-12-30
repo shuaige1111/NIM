@@ -69,5 +69,27 @@ class NimSkiaBuild final
 #endif
     static const NimBuildInfo& Info() noexcept;
 };
+
+class NimComponentsBuild final
+{
+  public:
+#ifdef NimComponents_EXPORTS
+    NIM_INFO_PUBLIC
+#else
+    NIM_INFO_IMPORT
+#endif
+    static const NimBuildInfo& Info() noexcept;
+};
+
+class NimCEFBuild final
+{
+  public:
+#ifdef NimCEF_EXPORTS
+    NIM_INFO_PUBLIC
+#else
+    NIM_INFO_IMPORT
+#endif
+    static const NimBuildInfo& Info() noexcept;
+};
 #undef NIM_INFO_PUBLIC
 #undef NIM_INFO_IMPORT

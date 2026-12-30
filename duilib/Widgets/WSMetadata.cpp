@@ -109,6 +109,17 @@ std::wstring WSMetadata::Caption(const std::wstring& field)
                                                                 {L"path", L"起始目录"},
                                                                 {L"extensions", L"文件后缀"},
                                                                 {L"mode", L"选择模式"},
+                                                                {L"multiple", L"允许多选"},
+                                                                {L"filename", L"初始文件名"},
+                                                                {L"kind", L"消息类型"},
+                                                                {L"browsermode", L"浏览器模式"},
+                                                                {L"zoomfactor", L"页面缩放"},
+                                                                {L"framerate", L"帧率"},
+                                                                {L"url", L"网页地址"},
+                                                                {L"presentation", L"弹出方式"},
+                                                                {L"content", L"正文"},
+                                                                {L"layoutfile", L"布局文件"},
+                                                                {L"modal", L"模态窗口"},
                                                                 {L"showhidden", L"隐藏文件"},
                                                                 {L"columns", L"每行列数"},
                                                                 {L"linked", L"联动"},
@@ -164,19 +175,21 @@ WSItemDelegate WSMetadata::Rules(const std::wstring& key, const std::wstring& ta
 {
     using Kind = WSItemDelegate::Kind;
     static const std::set<std::wstring> numbers = {
-        L"x",          L"y",         L"width",      L"height",     L"min",       L"max",
-        L"lower",      L"upper",     L"step",       L"mingap",     L"precision", L"index",
-        L"ticks",      L"interval",  L"duration",   L"columns",    L"position",  L"size",
-        L"weight",     L"radius",    L"labelwidth", L"panelwidth", L"frozen",    L"frozenrows",
-        L"popupwidth", L"maxlength", L"panelsize",  L"divisions",  L"viewwidth", L"viewheight",
-        L"viewx",      L"viewy",     L"grid",       L"cell",       L"page",      L"childmargin"};
+        L"zoomfactor", L"framerate",  L"x",          L"y",          L"width",      L"height",     L"min",
+        L"max",        L"lower",      L"upper",      L"step",       L"mingap",     L"precision",  L"index",
+        L"ticks",      L"interval",   L"duration",   L"columns",    L"position",   L"size",       L"weight",
+        L"radius",     L"labelwidth", L"panelwidth", L"frozen",     L"frozenrows", L"popupwidth", L"maxlength",
+        L"panelsize",  L"divisions",  L"viewwidth",  L"viewheight", L"viewx",      L"viewy",      L"grid",
+        L"cell",       L"page",       L"childmargin"};
     static const std::set<std::wstring> flags = {
-        L"enabled",    L"visible",  L"showvalue",     L"editable", L"rowlines",
-        L"showheader", L"frame",    L"cellselection", L"legend",   L"zoom",
-        L"draggable",  L"failed",   L"active",        L"expanded", L"required",
-        L"showhidden", L"linked",   L"showtabs",      L"closable", L"doublelayout",
-        L"collapsed",  L"floating", L"collapsible",   L"readonly", L"filled"};
+        L"enabled",       L"visible",    L"showvalue", L"editable",    L"rowlines", L"showheader", L"frame",
+        L"cellselection", L"legend",     L"zoom",      L"draggable",   L"failed",   L"active",     L"expanded",
+        L"required",      L"showhidden", L"multiple",  L"modal",       L"linked",   L"showtabs",   L"closable",
+        L"doublelayout",  L"collapsed",  L"floating",  L"collapsible", L"readonly", L"filled"};
     static const std::map<std::wstring, std::wstring> choices = {
+        {L"kind", L"info|warning|error|question"},
+        {L"browsermode", L"offscreen|native"},
+        {L"presentation", L"window|inline"},
         {L"theme", L"light|dark|office|ide|minimal|business"},
         {L"density", L"normal|compact|comfortable"},
         {L"type", L"line|curve|area|bar|scatter|pie|heatmap|donut|radar|horizontal|error|stacked|box|polar"},
@@ -234,6 +247,16 @@ WSItemDelegate WSMetadata::Rules(const std::wstring& key, const std::wstring& ta
                        : (key == L"maxwidth" || key == L"maxheight") ? 32767
                                                                      : 0;
         return edit;
+    }
+    if (key == L"zoomfactor" || key == L"framerate")
+    {
+        WSItemDelegate editor{Kind::Number};
+        editor.integral = key == L"framerate";
+        editor.minimum = editor.integral ? 1 : 0.25;
+        editor.maximum = editor.integral ? 60 : 5;
+        editor.initial = editor.integral ? 30 : 1;
+        editor.step = editor.integral ? 1 : 0.1;
+        return editor;
     }
     if (key == L"gap" || key == L"inset" || key == L"windowwidth" || key == L"windowheight" ||
         key == L"columnwidth" || key == L"linewidth" || key == L"threshold" || key == L"bandstart" ||
@@ -390,6 +413,8 @@ WSPropertyInfo::Update WSMetadata::Impact(const std::wstring& tag, const std::ws
 std::wstring WSMetadata::Default(const std::wstring& tag, const std::wstring& key)
 {
     static const std::map<std::wstring, std::wstring> defaults = {{L"buttonlayout", L"sides"},
+                                                                  {L"presentation", L"window"},
+                                                                  {L"kind", L"info"},
                                                                   {L"linewidth", L"2"},
                                                                   {L"weight", L"0"},
                                                                   {L"gap", L"8"},
@@ -471,9 +496,10 @@ std::wstring WSMetadata::Default(const std::wstring& tag, const std::wstring& ke
     }
     if (Rules(key, tag).type == WSItemDelegate::Kind::Check)
     {
-        static const std::set<std::wstring> on = {
-            L"enabled",  L"visible",    L"showvalue", L"legend",   L"zoom",         L"active",     L"expanded",
-            L"showtabs", L"showheader", L"linked",    L"rowlines", L"doublelayout", L"collapsible"};
+        static const std::set<std::wstring> on = {L"modal",        L"enabled",    L"visible", L"showvalue",
+                                                  L"legend",       L"zoom",       L"active",  L"expanded",
+                                                  L"showtabs",     L"showheader", L"linked",  L"rowlines",
+                                                  L"doublelayout", L"collapsible"};
         const bool valid = on.count(key) || (key == L"editable" && tag == L"WSPropertyGrid");
         return valid && !(tag == L"WSDrawer" && key == L"expanded") ? L"true" : L"false";
     }
